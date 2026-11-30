@@ -48,6 +48,8 @@ node dist/cli.js validate --config examples/guild-codex
 node examples/guild-codex/build_mcpack.mjs
 ```
 
+> Want real-time video or games streamed into Bedrock JsonUI? See **[`examples/doom`](examples/doom/README.md)** — live **320x100 DOOM at 60 FPS** with 69 stereo WAD sound effects powered by `[data-canvas]` and `@minecraft/server-net`.
+
 ---
 
 ## Why Baked UI?
@@ -62,6 +64,7 @@ Writing rich Minecraft Bedrock UIs directly in **JsonUI** (`ui/chest_screen.json
 - **Real CSS `:hover` & `:active` Button States (`data-hit-fx="1"`)**: Forces pseudo-states via CDP to bake genuine HTML/CSS hover and pressed button textures directly into JsonUI (`$hover_tex` / `$press_tex`) alongside per-button custom sounds (`data-sound`).
 - **Native 60fps JsonUI Motions (`[data-motion]`)**: Extracts clean transparent RGBA sprites (with ghost-free static backgrounds) and compiles chained Bedrock native `offset`, `size`, `alpha`, and `wait` animations for both looping motions (`float`, `pulse`, `glow`, `slide-x`) and staggered one-shot entrances (`enter-up`, `enter-fade`, `enter-pop`) in Menus & HUDs, with live CSS preview in `baked-ui dev`.
 - **Real-Time Progress Bars (`[data-bar]`)**: Renders live server `0..100` percentages in 20 smooth 5% steps over your custom HTML/CSS gradient bar textures (`left|right|up|down`).
+- **Live Pixel Canvas (`[data-canvas]`)**: Compiles custom `font/glyph_XX.png` pixel atlases (`doom`, `doom64`, `doom32`, `doom16`, `rgb332`, `rgb16` palettes; `1x1` / `2x1` / `1x2` packing) and streams live pixel buffers in-game via `BakedCanvasBuffer` or `bedrock-baked-ui/runtime/canvas` + `BakedMenuManager.syncCanvasTiles` at up to **60 FPS** using 2/3-subframe Ping-Pong bursting, `loreOnly` single-slot streaming, and isolated flicker-free `static_bg` / `canvas_stack` layers.
 - **One-Click `.mcaddon` Packaging (`baked-ui pack`)**: Pure-Node POSIX ZIP packager + `dev --watch --auto-bake` live reload + full `init` manifests.
 - **`flip_book` SVG/Canvas/CSS Animations (`[data-anim]`)**: Captures seamless loop frames and stitches horizontal spritesheets + JsonUI `flip_book` bindings automatically in pure Node.js.
 - **Live Server-Driven Text (`[data-dyn]`)**: Samples parent solid background colors to mask placeholder text and overlays live `ItemStack.nameTag` values directly in JsonUI.
@@ -210,11 +213,57 @@ window.__BAKE__ = {
 | `data-dyn-scale="0.95"` | Menu / HUD | JsonUI `font_scale_factor`. |
 | `data-dyn-align="left"` | Menu / HUD | JsonUI `text_alignment` (`left` \| `center` \| `right`). |
 | `data-bar="<id>"` | Menu | Real-time `0..100` progress bar clipped natively via `#clip_ratio` (`data-bar-dir="left\|right\|up\|down"`). |
+| `data-canvas="<id>"` | Menu | Live pixel framebuffer (`data-canvas-width="4..320"`, `data-canvas-height="4..200"`). |
+| `data-canvas-palette` / `data-canvas-packing` | Menu | Palette (`doom` \| `doom64` \| `doom32` \| `doom16` \| `rgb332` \| `rgb16`) and pixel packing (`1x1` \| `2x1` \| `1x2`). |
+| `data-canvas-subframes` | Menu | `1` (20 FPS direct), `2`, or `3` (60 FPS cumulative Ping-Pong bank bursting with Direct-Hold fallback). |
+| `data-canvas-use-lore` / `data-canvas-lore-only` | Menu | Streams pixel rows via `ItemStack.setLore` (`data-canvas-lore-only="1"` packs a full `320x100` `2x1` frame into 1 tile slot). |
+| `data-canvas-scale` / `data-canvas-line-padding` / `data-canvas-cell-px` / `data-canvas-glyph-page` / `data-canvas-gap-fill` / `data-canvas-font-type` / `data-canvas-max-cols` / `data-canvas-max-lines` | Menu | Tuning for glyph scale, line spacing, glyph cell px (`4..32`), atlas start page (`0xE5`), gap fill, `default` \| `smooth` font, and tile split caps. |
 | `data-anim="<id>"` | Menu / HUD | Animated region baked into a `flip_book` spritesheet (`data-frames`, `data-fps`, optional `data-anim-key`). |
 | `data-motion="<id>"` | Menu / HUD | Smooth 60fps native JsonUI sprite (`float\|pulse\|glow\|slide-x\|slide-y\|enter-up\|enter-down\|enter-left\|enter-right\|enter-fade\|enter-pop`, combinable with `+`). |
 | `data-motion-*` | Menu / HUD | Motion tuning: `data-motion-amp` (px), `data-motion-scale` (`1.08`), `data-motion-min`/`max` (`0.35`..`1.0`), `data-motion-duration` (sec), `data-motion-delay` (sec), `data-motion-easing` (`in_out_sine`), `data-motion-pad` (px for shadows), `data-motion-key`. |
 | `data-hud-widget="<id>"` | HUD | Transparent HUD card captured cleanly without placeholder text. |
 | `data-hud-dyn="<id>"` | HUD | Fixed-byte ASCII field (`data-dyn-len="20"`) or single UTF-8/color tail (`data-dyn-tail="1"`). |
+
+### Live Pixel Canvas (`[data-canvas]`)
+
+Place a `[data-canvas]` element in your HTML to generate the glyph sprite sheets (`font/glyph_XX.png`), isolated `canvas_stack` JsonUI controls, and a `canvases.<id>` spec in `baked_site.json`:
+
+```html
+<!-- Simple in-script 80x50 canvas -->
+<div data-canvas="screen"
+     data-canvas-width="80"
+     data-canvas-height="50"
+     data-canvas-palette="doom16"
+     data-canvas-packing="2x1"
+     style="left:24px;top:24px;width:640px;height:400px;"></div>
+```
+
+For high-resolution **60 FPS** external streaming (see [`examples/doom`](examples/doom/README.md)), combine `data-canvas-palette="doom64"`, `data-canvas-packing="2x1"`, `data-canvas-lore-only="1"`, and `data-canvas-subframes="3"` (`320x100` per slot).
+
+Draw and push dirty tiles inside your Behavior Pack script with `BakedCanvasBuffer`:
+
+```ts
+import { system } from '@minecraft/server';
+import { BakedCanvasBuffer, BakedMenuManager } from 'bedrock-baked-ui/runtime';
+import manifest from './generated/baked_site.json';
+
+const menu = new BakedMenuManager(manifest, { /* ... */ });
+const fb = new BakedCanvasBuffer(manifest.canvases.screen);
+menu.install();
+
+system.runInterval(() => {
+  fb.clear(0);
+  fb.fillRect(10, 10, 20, 12, 4);
+  const dirty = fb.encodeDirty();
+  if (dirty.length > 0) {
+    for (const player of menu.getOpenPlayers()) {
+      menu.syncCanvasTiles(player, dirty, { trustDirty: true });
+    }
+  }
+}, 1);
+```
+
+Need to encode bursts from a Node.js server or custom worker? Import `bedrock-baked-ui/runtime/canvas` (`encodeCanvasBurst`, `encodeCanvasDirectHold`, `buildRgb555Lut`, `quantizeRgb555Dithered`) — it has zero Node.js and zero `@minecraft/*` dependencies.
 
 ---
 
@@ -222,7 +271,8 @@ window.__BAKE__ = {
 
 | Constraint | Hard Limit | Notes |
 | --- | --- | --- |
-| Slots per menu page | **25 total** (`buttons + global unique [data-dyn] <= 25`) | Slot 0 is blank, Slot 1 holds state tag (`§s§XX`). Reuse `[data-dyn]` coordinates across pages so they share 1 slot. |
+| Slots per menu page | **25 total** for `containerSize: 27` (`52` for `54`) | `buttons + unique [data-dyn] + [data-bar] + [data-canvas]` share usable slots (Slot 0 blank, Slot 1 state tag `§s§XX`). Reuse coordinates across pages to share 1 slot. |
+| Live `[data-canvas]` grid & glyph pages | `4..320` x `4..200` | `2x1` / `1x2` packing emits `N^2` glyphs across consecutive `font/glyph_XX.png` pages (e.g. `doom64` `2x1` = 4,096 glyphs = 16 pages `E5..F4`). |
 | Reachable states | Default **64** (hard cap **100**: `§s§00..§s§99`) | Keep `getStateKey()` additive across tabs instead of multiplicative. |
 | Unique hitbox rectangles | **100** (`§h§00..§h§99`) | Align button grids across tabs to reuse hitbox tags. |
 | Dynamic bg mask variants | **10 per dyn slot** (`§9§0..§9§9`) | Parent of `[data-dyn]` must have solid opaque `background-color`. |

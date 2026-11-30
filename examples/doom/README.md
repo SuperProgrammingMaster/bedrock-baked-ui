@@ -1,13 +1,20 @@
 # DOOM in Minecraft Bedrock (`bedrock-baked-ui` + `@minecraft/server-net`)
 
-Live **320x100 DOOM** rendered inside a native Minecraft Bedrock chest inventory UI using `bedrock-baked-ui`'s glyph-tile framebuffer (`doom64` 64-color palette, `2x1` pixel packing, `subframes: 3` Ping-Pong bursting for **60 FPS** smoothness) paired with a local native headless DOOM compute server and **69 real stereo SFX** extracted from the WAD.
+Live **320x100 DOOM** rendered inside a native Minecraft Bedrock chest inventory UI using `bedrock-baked-ui`'s `[data-canvas]` glyph-tile framebuffer (`doom64` 64-color palette, `2x1` pixel packing, `loreOnly` single-slot streaming, `subframes: 3` Ping-Pong bursting for **60 FPS** smoothness) paired with a local native headless DOOM compute server and **69 real stereo SFX** extracted from the WAD.
+
+## Requirements
+
+- **Windows x64** (the bundled `doom_headless.exe` binary and `doomgeneric_headless.c` use Win32 APIs)
+- **Node.js >= 22**
+- **Minecraft Bedrock Dedicated Server (BDS)** — `@minecraft/server-net` is only available on BDS (not singleplayer/local worlds or Realms)
+- **A DOOM IWAD** (`freedoom1.wad`, `doom1.wad`, or `doom.wad`)
 
 ## Features
 
 - **60 FPS Ping-Pong Burst & 20 FPS Direct-Hold**: Pre-encodes frames into compact `§`-glyph lore strings and streams diffs over `@minecraft/server-net` with pre-dispatched long-polling (`?wait=40`) and zero-copy wire parsing.
 - **Authentic OreUI Cabinet Layout**: Styled after [Spectrollay-OreUI/OreUI](https://github.com/Spectrollay-OreUI/OreUI) (`#48494A` / `#313233` panels, sharp bevel 3D control buttons, `HOLD LOCK · TOGGLE` continuous movement + `STOP ALL`, and bundled Minecraft/Noto fonts).
 - **Real WAD Stereo SFX**: Hooks DOOM's `S_StartSound` (`s_sound.c`) to stream sound triggers (`name`, `volume`, `sep`, `pitch`) and plays `.ogg` sounds spatially via `player.playSound('doom.<name>', ...)`.
-- **Isolated Background Stack**: Uses `static_bg` + isolated `canvas_stack` so the cabinet frame never flickers during tile bursts.
+- **Isolated Background Stack**: Uses unbound `static_bg` + isolated `canvas_stack` so the cabinet frame never flickers during tile bursts.
 
 ## Directory Layout
 
@@ -32,33 +39,22 @@ examples/doom/
 
 ## Quick Start
 
-### 1. Add a DOOM IWAD
-
-Place `freedoom1.wad` (Freedoom Phase 1, recommended), `doom1.wad`, or `doom.wad` inside `examples/doom/server/wads/` (see [server/wads/README.md](server/wads/README.md)).
-
-### 2. Build & Pack the Add-on
+### 1. Clone, Install Dependencies & Build Compiler
 
 From the repository root (`bedrock-baked-ui`):
 
 ```bash
+git clone https://github.com/SuperProgrammingMaster/bedrock-baked-ui.git
+cd bedrock-baked-ui
+npm install
 npm run build
-node dist/cli.js pack --config examples/doom
-node dist/cli.js validate --config examples/doom
 ```
 
-This bundles `packs/bp/src/main.ts` -> `packs/bp/scripts/main.js` and outputs `examples/doom/dist/doom_ui.mcaddon`.
+Place `freedoom1.wad` ([Freedoom: Phase 1](https://freedoom.github.io/download.html), recommended), `doom1.wad`, or `doom.wad` inside `examples/doom/server/wads/` (see [server/wads/README.md](server/wads/README.md)).
 
-To inspect or re-bake UI changes in the browser first:
+### 2. Configure Bedrock Dedicated Server (BDS)
 
-```bash
-node dist/cli.js dev --config examples/doom
-```
-
-### 3. Configure Bedrock Dedicated Server (BDS)
-
-`@minecraft/server-net` is required on BDS to stream frames from `http://127.0.0.1:3666`:
-
-1. Allow `@minecraft/server-net` in `<BDS>/config/default/permissions.json`:
+1. **Allow `@minecraft/server-net`** in `<BDS>/config/default/permissions.json`:
    ```json
    {
      "allowed_modules": [
@@ -68,40 +64,70 @@ node dist/cli.js dev --config examples/doom
      ]
    }
    ```
-2. For smooth 60 FPS bursting without deflate bottlenecking, set snappy compression in `<BDS>/server.properties`:
+2. **Configure `server.properties`** in `<BDS>/server.properties`:
    ```properties
    compression-algorithm=snappy
+   texturepack-required=true
    ```
-3. Install `doom_ui_bp` and `doom_ui_rp` (from `examples/doom/dist/doom_ui.mcaddon` or `examples/doom/packs/`) into your BDS world.
+   - `compression-algorithm=snappy` prevents deflate bottlenecks during 60 FPS bursts.
+   - `texturepack-required=true` ensures connecting clients download the custom glyph font pages, OreUI textures, and 69 DOOM `.ogg` sounds.
+3. **Install the BP & RP packs** onto your BDS server (either copy `examples/doom/packs/bp` & `examples/doom/packs/rp`, or extract `doom_ui_bp` & `doom_ui_rp` from GitHub Release `doom_ui.mcaddon` / locally built `dist/doom_ui.mcaddon`):
+   - `<BDS>/development_behavior_packs/doom_ui_bp`
+   - `<BDS>/development_resource_packs/doom_ui_rp`
+4. **Activate the packs on your BDS world**:
+   - `<BDS>/worlds/<world>/world_behavior_packs.json`:
+     ```json
+     [
+       { "pack_id": "a1b2c3d4-1111-4222-8333-000000000001", "version": [1, 0, 9] }
+     ]
+     ```
+   - `<BDS>/worlds/<world>/world_resource_packs.json`:
+     ```json
+     [
+       { "pack_id": "a1b2c3d4-1111-4222-8333-000000000010", "version": [1, 0, 9] }
+     ]
+     ```
+5. **Enable Beta APIs** on the world (the Behavior Pack depends on `@minecraft/server` `beta` and `@minecraft/server-net` `1.0.0-beta`). You can prepare an empty world in singleplayer with **Beta APIs** toggled on and copy it into `<BDS>/worlds/`.
+6. **Same-PC Windows client loopback (if needed)**: If Minecraft Bedrock on the same Windows PC cannot connect to `127.0.0.1:19132`, run once in an elevated PowerShell prompt:
+   ```powershell
+   CheckNetIsolation LoopbackExempt -a -n="Microsoft.MinecraftUWP_8wekyb3d8bbwe"
+   ```
 
-### 4. Start the Local DOOM Compute Server
+### 3. Start the DOOM Compute Server & BDS
 
-```bash
-node examples/doom/server/server.mjs
-```
+1. Start the local DOOM streaming server first:
+   ```powershell
+   .\examples\doom\start-doom.ps1 -Port 3666
+   ```
+   Or with Node directly:
+   ```bash
+   node examples/doom/server/server.mjs --port 3666 --wad examples/doom/server/wads/freedoom1.wad
+   ```
+   - CLI options: `--wad <path>` (or env `DOOM_WAD`), `--port <num>` (or env `DOOM_PORT`, default `3666`), `--fps <num>` (default `60`).
+   - Verify DOOM renders cleanly in your browser at `http://127.0.0.1:3666/preview`.
+2. Start `<BDS>/bedrock_server.exe` and confirm the BDS console prints `[DOOM-UI] Backend OK: ...`.
 
-Or with PowerShell:
+### 4. Connect & Play In-Game
 
-```powershell
-.\examples\doom\start-doom.ps1 -Port 3666
-```
-
-Options:
-- `--wad <path>` (or env `DOOM_WAD`): Custom IWAD path.
-- `--port <num>` (or env `DOOM_PORT`): HTTP port (default `3666`).
-- `--fps <num>`: Target engine render rate (default `60`).
-
-Live standalone browser preview is also available at `http://127.0.0.1:3666/preview`.
-
-### 5. Play In-Game
-
-- Hold a **Compass** (`minecraft:compass`) and right-click / use, or type `!doom` in chat.
+- Join your BDS world (`127.0.0.1:19132`), accept the required resource pack download, then hold a **Compass** (`minecraft:compass`) and right-click / use, or type `!doom` in chat.
 - Chat commands:
   - `!doom` — Open DOOM cabinet
   - `!doom 60` — Switch to 60 FPS Ping-Pong Burst mode
   - `!doom 20` — Switch to 20 FPS Direct-Hold mode
   - `!doom reset` — Restart E1M1 session
 - In the cabinet UI, toggle **`HOLD LOCK`** so movement/turn/fire buttons stay latched until tapped again or cleared with **`STOP ALL`**.
+
+## Modifying, Re-Baking, & Packing the Add-on
+
+From the repository root (`bedrock-baked-ui`):
+
+```bash
+node dist/cli.js dev --config examples/doom
+node dist/cli.js pack --config examples/doom
+node dist/cli.js validate --config examples/doom
+```
+
+`pack` rebuilds `packs/bp/scripts/main.js` and emits `examples/doom/dist/doom_ui.mcaddon`.
 
 ## Rebuilding Native Binary & Re-extracting SFX (Optional)
 
