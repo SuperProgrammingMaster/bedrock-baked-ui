@@ -1,0 +1,21 @@
+{
+  "namespace": "doom_ui",
+  "entityId": "doom_ui:cabinet",
+  "rpDir": "packs/rp",
+  "bpDir": "packs/bp",
+  "site": {
+    "entry": "ui-src/index.html",
+    "viewport": [1056, 594],
+    "sourceScale": 3,
+    "texScale": 2,
+    "maxStates": 16,
+    "theme": "neon",
+    "backdropColor": [30, 30, 31],
+    "quantize": true,
+    "emitEntity": true,
+    "containerSize": 27,
+    "emitActionForm": false,
+    "textureSubdir": "doom_ui",
+    "manifestOut": "packs/bp/src/generated/baked_site.json"
+  }
+}

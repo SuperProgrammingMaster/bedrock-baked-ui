@@ -1,0 +1,38 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "DOOM BakedUI (BP)",
+    "description": "Compute-bound live DOOM streaming into Bedrock JsonUI via @minecraft/server-net",
+    "uuid": "a1b2c3d4-1111-4222-8333-000000000001",
+    "version": [1, 0, 9],
+    "min_engine_version": [1, 21, 90]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "a1b2c3d4-1111-4222-8333-000000000002",
+      "version": [1, 0, 9]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "entry": "scripts/main.js",
+      "uuid": "a1b2c3d4-1111-4222-8333-000000000003",
+      "version": [1, 0, 9]
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "beta"
+    },
+    {
+      "module_name": "@minecraft/server-net",
+      "version": "1.0.0-beta"
+    },
+    {
+      "uuid": "a1b2c3d4-1111-4222-8333-000000000010",
+      "version": [1, 0, 9]
+    }
+  ]
+}

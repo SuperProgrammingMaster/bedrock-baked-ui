@@ -1,0 +1,256 @@
+diff --git a/doomgeneric/d_loop.c b/doomgeneric/d_loop.c
+index 1939dbd..284bd1b 100644
+--- a/doomgeneric/d_loop.c
++++ b/doomgeneric/d_loop.c
+@@ -808,6 +808,10 @@ void TryRunTics (void)
+ 
+             memcpy(local_playeringame, set->ingame, sizeof(local_playeringame));
+ 
++            {
++                extern void DG_BeforeTic(void);
++                DG_BeforeTic();
++            }
+             loop_interface->RunTic(set->cmds, set->ingame);
+ 	    gametic++;
+ 
+@@ -820,6 +824,69 @@ void TryRunTics (void)
+     }
+ }
+ 
++void TryRunTicsNonBlocking (void)
++{
++    int i;
++    int lowtic;
++    int availabletics;
++    int counts;
++
++    if (singletics)
++    {
++        BuildNewTic();
++    }
++    else
++    {
++        NetUpdate ();
++    }
++
++    lowtic = GetLowTic();
++    availabletics = lowtic - gametic/ticdup;
++
++    if (!PlayersInGame() || availabletics <= 0)
++    {
++        return;
++    }
++
++    counts = availabletics;
++
++    while (counts--)
++    {
++        ticcmd_set_t *set;
++
++        if (!PlayersInGame())
++        {
++            return;
++        }
++
++        set = &ticdata[(gametic / ticdup) % BACKUPTICS];
++
++        if (!net_client_connected)
++        {
++            SinglePlayerClear(set);
++        }
++
++        for (i=0 ; i<ticdup ; i++)
++        {
++            if (gametic/ticdup > lowtic)
++                I_Error ("gametic>lowtic");
++
++            memcpy(local_playeringame, set->ingame, sizeof(local_playeringame));
++
++            {
++                extern void DG_BeforeTic(void);
++                DG_BeforeTic();
++            }
++            loop_interface->RunTic(set->cmds, set->ingame);
++            gametic++;
++
++            TicdupSquash(set);
++        }
++
++        NetUpdate ();
++    }
++}
++
+ void D_RegisterLoopCallbacks(loop_interface_t *i)
+ {
+     loop_interface = i;
+diff --git a/doomgeneric/d_loop.h b/doomgeneric/d_loop.h
+index eb87d84..d6b043e 100644
+--- a/doomgeneric/d_loop.h
++++ b/doomgeneric/d_loop.h
+@@ -60,6 +60,7 @@ void D_QuitNetGame (void);
+ 
+ //? how many ticks to run?
+ void TryRunTics (void);
++void TryRunTicsNonBlocking (void);
+ 
+ // Called at start of game loop to initialize timers
+ void D_StartGameLoop(void);
+diff --git a/doomgeneric/d_main.c b/doomgeneric/d_main.c
+index 9012e5f..5fa93f7 100644
+--- a/doomgeneric/d_main.c
++++ b/doomgeneric/d_main.c
+@@ -418,6 +418,24 @@ void doomgeneric_Tick()
+     }
+ }
+ 
++void doomgeneric_Tick60()
++{
++    extern void DG_UpdateInterpFrac(void);
++
++    I_StartFrame ();
++
++    TryRunTicsNonBlocking ();
++
++    DG_UpdateInterpFrac ();
++
++    S_UpdateSounds (players[consoleplayer].mo);
++
++    if (screenvisible)
++    {
++        D_Display ();
++    }
++}
++
+ //
+ //  D_DoomLoop
+ //
+diff --git a/doomgeneric/r_main.c b/doomgeneric/r_main.c
+index 22278fe..a31cfa5 100644
+--- a/doomgeneric/r_main.c
++++ b/doomgeneric/r_main.c
+@@ -22,11 +22,13 @@
+ 
+ 
+ 
++#include <stdint.h>
+ #include <stdlib.h>
+ #include <math.h>
+ 
+ 
+ #include "doomdef.h"
++#include "doomstat.h"
+ #include "d_loop.h"
+ 
+ #include "m_bbox.h"
+@@ -76,6 +78,15 @@ angle_t			viewangle;
+ fixed_t			viewcos;
+ fixed_t			viewsin;
+ 
++int			dg_interp_enabled = 1;
++fixed_t			dg_interp_frac = FRACUNIT;
++fixed_t			dg_prev_viewx = 0;
++fixed_t			dg_prev_viewy = 0;
++fixed_t			dg_prev_viewz = 0;
++angle_t			dg_prev_viewangle = 0;
++int			dg_prev_leveltime = -1;
++int			dg_prev_valid = 0;
++
+ player_t*		viewplayer;
+ 
+ // 0 = high, 1 = low
+@@ -831,6 +842,27 @@ void R_SetupFrame (player_t* player)
+     extralight = player->extralight;
+ 
+     viewz = player->viewz;
++
++    if (dg_interp_enabled && dg_prev_valid && !paused && !menuactive &&
++        gamestate == GS_LEVEL && player == &players[displayplayer] &&
++        player->mo != NULL && dg_prev_leveltime == leveltime - 1)
++    {
++        fixed_t dx = player->mo->x - dg_prev_viewx;
++        fixed_t dy = player->mo->y - dg_prev_viewy;
++        fixed_t max_step = 64 << FRACBITS;
++        if (dx > -max_step && dx < max_step && dy > -max_step && dy < max_step)
++        {
++            fixed_t dz = player->viewz - dg_prev_viewz;
++            int32_t da = (int32_t)(player->mo->angle - dg_prev_viewangle);
++            fixed_t frac = dg_interp_frac;
++            if (frac < 0) frac = 0;
++            else if (frac > FRACUNIT) frac = FRACUNIT;
++            viewx = dg_prev_viewx + (fixed_t)((((int64_t)dx) * frac) >> FRACBITS);
++            viewy = dg_prev_viewy + (fixed_t)((((int64_t)dy) * frac) >> FRACBITS);
++            viewz = dg_prev_viewz + (fixed_t)((((int64_t)dz) * frac) >> FRACBITS);
++            viewangle = dg_prev_viewangle + (angle_t)((((int64_t)da) * frac) >> FRACBITS) + viewangleoffset;
++        }
++    }
+     
+     viewsin = finesine[viewangle>>ANGLETOFINESHIFT];
+     viewcos = finecosine[viewangle>>ANGLETOFINESHIFT];
+@@ -889,3 +921,28 @@ void R_RenderPlayerView (player_t* player)
+     // Check for new console commands.
+     NetUpdate ();				
+ }
++
++void DG_BeforeTic(void)
++{
++    extern void DG_RecordTicTime(void);
++
++    if (gamestate == GS_LEVEL && players[displayplayer].mo != NULL)
++    {
++        dg_prev_viewx = players[displayplayer].mo->x;
++        dg_prev_viewy = players[displayplayer].mo->y;
++        dg_prev_viewz = players[displayplayer].viewz;
++        dg_prev_viewangle = players[displayplayer].mo->angle;
++        dg_prev_leveltime = leveltime;
++        dg_prev_valid = 1;
++    }
++    else
++    {
++        dg_prev_valid = 0;
++    }
++    DG_RecordTicTime();
++}
++
++void DG_SetInterpFrac(int32_t frac)
++{
++    dg_interp_frac = (fixed_t)frac;
++}
+diff --git a/doomgeneric/r_things.c b/doomgeneric/r_things.c
+index 74e7369..15ebd31 100644
+--- a/doomgeneric/r_things.c
++++ b/doomgeneric/r_things.c
+@@ -471,6 +471,11 @@ void R_ProjectSprite (mobj_t* thing)
+     angle_t		ang;
+     fixed_t		iscale;
+     
++    // Never render the camera's own player mobj (prevents self-sprite appearing
++    // in front of the camera when 60fps view interpolation trails player->mo).
++    if (viewplayer && thing == viewplayer->mo)
++	return;
++
+     // transform the origin point
+     tr_x = thing->x - viewx;
+     tr_y = thing->y - viewy;
+diff --git a/doomgeneric/s_sound.c b/doomgeneric/s_sound.c
+index f6d8be1..1b578b8 100644
+--- a/doomgeneric/s_sound.c
++++ b/doomgeneric/s_sound.c
+@@ -472,6 +472,18 @@ void S_StartSound(void *origin_p, int sfx_id)
+         sfx->lumpnum = I_GetSfxLumpNum(sfx);
+     }
+ 
++    {
++        extern void DG_PlaySfx(const char *name, int volume, int sep, int pitch);
++        const char *sfx_name = (sfx->link && sfx->link->name) ? sfx->link->name : sfx->name;
++        int pitch = (sfx->link && sfx->pitch > 0) ? sfx->pitch : NORM_PITCH;
++        if (sfx_name && volume > 0)
++        {
++            int norm_vol = (snd_SfxVolume > 0) ? (volume * 127) / snd_SfxVolume : volume;
++            if (norm_vol > 127) norm_vol = 127;
++            DG_PlaySfx(sfx_name, norm_vol, sep, pitch);
++        }
++    }
++
+     channels[cnum].handle = I_StartSound(sfx, cnum, volume, sep);
+ }        
+ 

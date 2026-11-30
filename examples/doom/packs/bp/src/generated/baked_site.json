@@ -1,0 +1,897 @@
+{
+  "version": 1,
+  "namespace": "doom_ui",
+  "entityId": "doom_ui:cabinet",
+  "containerSize": 27,
+  "routerTag": "§w§b",
+  "invTitleTag": "§b§w§n§h",
+  "viewport": [
+    352,
+    198
+  ],
+  "sourceScale": 3,
+  "texScale": 2,
+  "initialState": "doom_play",
+  "hitboxCount": 14,
+  "hitFxCount": 14,
+  "stateCount": 1,
+  "animCount": 0,
+  "motionCount": 0,
+  "dynCount": 2,
+  "barCount": 0,
+  "canvasCount": 1,
+  "canvasSlotCount": 8,
+  "animations": {},
+  "motions": {},
+  "bars": {},
+  "canvases": {
+    "screen": {
+      "canvasId": "screen",
+      "width": 320,
+      "height": 100,
+      "palette": "doom64",
+      "paletteRgb": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          24,
+          24,
+          25
+        ],
+        [
+          48,
+          48,
+          51
+        ],
+        [
+          72,
+          72,
+          76
+        ],
+        [
+          101,
+          101,
+          105
+        ],
+        [
+          131,
+          131,
+          135
+        ],
+        [
+          160,
+          160,
+          164
+        ],
+        [
+          192,
+          192,
+          194
+        ],
+        [
+          223,
+          223,
+          225
+        ],
+        [
+          255,
+          255,
+          255
+        ],
+        [
+          43,
+          27,
+          16
+        ],
+        [
+          79,
+          52,
+          33
+        ],
+        [
+          116,
+          78,
+          50
+        ],
+        [
+          150,
+          105,
+          73
+        ],
+        [
+          182,
+          133,
+          97
+        ],
+        [
+          211,
+          162,
+          125
+        ],
+        [
+          233,
+          193,
+          160
+        ],
+        [
+          255,
+          224,
+          194
+        ],
+        [
+          28,
+          16,
+          8
+        ],
+        [
+          52,
+          31,
+          17
+        ],
+        [
+          76,
+          47,
+          27
+        ],
+        [
+          102,
+          65,
+          37
+        ],
+        [
+          130,
+          83,
+          49
+        ],
+        [
+          157,
+          106,
+          65
+        ],
+        [
+          186,
+          135,
+          90
+        ],
+        [
+          214,
+          164,
+          116
+        ],
+        [
+          16,
+          18,
+          22
+        ],
+        [
+          34,
+          37,
+          42
+        ],
+        [
+          52,
+          56,
+          61
+        ],
+        [
+          75,
+          79,
+          86
+        ],
+        [
+          99,
+          105,
+          112
+        ],
+        [
+          128,
+          134,
+          142
+        ],
+        [
+          163,
+          169,
+          178
+        ],
+        [
+          198,
+          204,
+          214
+        ],
+        [
+          32,
+          4,
+          4
+        ],
+        [
+          68,
+          8,
+          7
+        ],
+        [
+          104,
+          13,
+          11
+        ],
+        [
+          141,
+          18,
+          15
+        ],
+        [
+          179,
+          24,
+          19
+        ],
+        [
+          211,
+          40,
+          33
+        ],
+        [
+          233,
+          76,
+          64
+        ],
+        [
+          255,
+          112,
+          96
+        ],
+        [
+          48,
+          20,
+          4
+        ],
+        [
+          94,
+          42,
+          6
+        ],
+        [
+          141,
+          65,
+          7
+        ],
+        [
+          179,
+          93,
+          11
+        ],
+        [
+          215,
+          125,
+          17
+        ],
+        [
+          240,
+          160,
+          38
+        ],
+        [
+          248,
+          202,
+          93
+        ],
+        [
+          255,
+          244,
+          148
+        ],
+        [
+          8,
+          28,
+          8
+        ],
+        [
+          18,
+          64,
+          18
+        ],
+        [
+          30,
+          104,
+          28
+        ],
+        [
+          50,
+          152,
+          40
+        ],
+        [
+          96,
+          202,
+          70
+        ],
+        [
+          156,
+          252,
+          108
+        ],
+        [
+          24,
+          30,
+          14
+        ],
+        [
+          74,
+          86,
+          44
+        ],
+        [
+          136,
+          152,
+          86
+        ],
+        [
+          196,
+          212,
+          144
+        ],
+        [
+          8,
+          16,
+          48
+        ],
+        [
+          24,
+          62,
+          164
+        ],
+        [
+          58,
+          136,
+          244
+        ],
+        [
+          168,
+          224,
+          255
+        ]
+      ],
+      "packing": "2x1",
+      "glyphPage": 229,
+      "glyphPages": [
+        "font/glyph_E5.png",
+        "font/glyph_E6.png",
+        "font/glyph_E7.png",
+        "font/glyph_E8.png",
+        "font/glyph_E9.png",
+        "font/glyph_EA.png",
+        "font/glyph_EB.png",
+        "font/glyph_EC.png",
+        "font/glyph_ED.png",
+        "font/glyph_EE.png",
+        "font/glyph_EF.png",
+        "font/glyph_F0.png",
+        "font/glyph_F1.png",
+        "font/glyph_F2.png",
+        "font/glyph_F3.png",
+        "font/glyph_F4.png"
+      ],
+      "cellPx": 8,
+      "fontType": "default",
+      "fontScale": 0.2,
+      "linePadding": -1,
+      "gapFill": false,
+      "useLore": true,
+      "loreOnly": true,
+      "subframes": 3,
+      "bankCtrlSlot": 17,
+      "bankTags": [
+        "§c§9§8",
+        "§c§9§9"
+      ],
+      "bankTiles": [
+        [
+          [
+            {
+              "slot": 23,
+              "tileCol": 0,
+              "tileRow": 0,
+              "x": 0,
+              "y": 0,
+              "cols": 160,
+              "rows": 100,
+              "tag": "§c§0§1",
+              "xPct": "2.462%",
+              "yPct": "15.488%",
+              "wPct": "59.848%",
+              "hPct": "67.34%",
+              "offsetXGui": 0,
+              "offsetYGui": 0
+            }
+          ],
+          [
+            {
+              "slot": 22,
+              "tileCol": 0,
+              "tileRow": 0,
+              "x": 0,
+              "y": 0,
+              "cols": 160,
+              "rows": 100,
+              "tag": "§c§0§2",
+              "xPct": "2.462%",
+              "yPct": "15.488%",
+              "wPct": "59.848%",
+              "hPct": "67.34%",
+              "offsetXGui": 0,
+              "offsetYGui": 0
+            }
+          ],
+          [
+            {
+              "slot": 21,
+              "tileCol": 0,
+              "tileRow": 0,
+              "x": 0,
+              "y": 0,
+              "cols": 160,
+              "rows": 100,
+              "tag": "§c§0§3",
+              "xPct": "2.462%",
+              "yPct": "15.488%",
+              "wPct": "59.848%",
+              "hPct": "67.34%",
+              "offsetXGui": 0,
+              "offsetYGui": 0
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "slot": 20,
+              "tileCol": 0,
+              "tileRow": 0,
+              "x": 0,
+              "y": 0,
+              "cols": 160,
+              "rows": 100,
+              "tag": "§c§0§4",
+              "xPct": "2.462%",
+              "yPct": "15.488%",
+              "wPct": "59.848%",
+              "hPct": "67.34%",
+              "offsetXGui": 0,
+              "offsetYGui": 0
+            }
+          ],
+          [
+            {
+              "slot": 19,
+              "tileCol": 0,
+              "tileRow": 0,
+              "x": 0,
+              "y": 0,
+              "cols": 160,
+              "rows": 100,
+              "tag": "§c§0§5",
+              "xPct": "2.462%",
+              "yPct": "15.488%",
+              "wPct": "59.848%",
+              "hPct": "67.34%",
+              "offsetXGui": 0,
+              "offsetYGui": 0
+            }
+          ],
+          [
+            {
+              "slot": 18,
+              "tileCol": 0,
+              "tileRow": 0,
+              "x": 0,
+              "y": 0,
+              "cols": 160,
+              "rows": 100,
+              "tag": "§c§0§6",
+              "xPct": "2.462%",
+              "yPct": "15.488%",
+              "wPct": "59.848%",
+              "hPct": "67.34%",
+              "offsetXGui": 0,
+              "offsetYGui": 0
+            }
+          ]
+        ]
+      ],
+      "holdTiles": [
+        {
+          "slot": 24,
+          "tileCol": 0,
+          "tileRow": 0,
+          "x": 0,
+          "y": 0,
+          "cols": 160,
+          "rows": 100,
+          "tag": "§c§0§0",
+          "xPct": "2.462%",
+          "yPct": "15.488%",
+          "wPct": "59.848%",
+          "hPct": "67.34%",
+          "offsetXGui": 0,
+          "offsetYGui": 0
+        }
+      ],
+      "maxGlyphsPerLine": 160,
+      "maxLinesPerSlot": 100,
+      "tileCols": 1,
+      "tileRows": 1,
+      "xPct": "2.462%",
+      "yPct": "15.488%",
+      "wPct": "59.848%",
+      "hPct": "67.34%",
+      "tiles": [
+        {
+          "slot": 23,
+          "tileCol": 0,
+          "tileRow": 0,
+          "x": 0,
+          "y": 0,
+          "cols": 160,
+          "rows": 100,
+          "tag": "§c§0§1",
+          "xPct": "2.462%",
+          "yPct": "15.488%",
+          "wPct": "59.848%",
+          "hPct": "67.34%",
+          "offsetXGui": 0,
+          "offsetYGui": 0
+        }
+      ],
+      "states": [
+        "doom_play"
+      ]
+    }
+  },
+  "states": {
+    "doom_play": {
+      "key": "doom_play",
+      "index": 0,
+      "tag": "§s§0§0",
+      "texture": "textures/ui/doom_ui/s_00_doom_play",
+      "texturePng": "textures/ui/doom_ui/s_00_doom_play.png",
+      "url": "baked://doom",
+      "title": "DOOM Arcade",
+      "buttons": [
+        {
+          "hitId": "close",
+          "hitTag": "§h§0§0",
+          "label": "Exit",
+          "x": 317,
+          "y": 0,
+          "w": 35,
+          "h": 13,
+          "xPct": "90.152%",
+          "yPct": "0%",
+          "wPct": "9.848%",
+          "hPct": "6.734%",
+          "nextState": "doom_play",
+          "special": "close",
+          "hitFxHover": "textures/ui/doom_ui/hitfx_doom_play_close_hover.png",
+          "hitFxPress": "textures/ui/doom_ui/hitfx_doom_play_close_press.png",
+          "sound": "random.pop"
+        },
+        {
+          "hitId": "turn_left",
+          "hitTag": "§h§0§1",
+          "label": "Turn L",
+          "x": 233,
+          "y": 39,
+          "w": 36,
+          "h": 21,
+          "xPct": "66.288%",
+          "yPct": "19.529%",
+          "wPct": "10.227%",
+          "hPct": "10.438%",
+          "nextState": "doom_play",
+          "special": null,
+          "hitFxHover": "textures/ui/doom_ui/hitfx_doom_play_turn_left_hover.png",
+          "hitFxPress": "textures/ui/doom_ui/hitfx_doom_play_turn_left_press.png",
+          "sound": "random.click",
+          "soundVolume": 0.15
+        },
+        {
+          "hitId": "forward",
+          "hitTag": "§h§0§2",
+          "label": "Forward",
+          "x": 272,
+          "y": 39,
+          "w": 36,
+          "h": 21,
+          "xPct": "77.367%",
+          "yPct": "19.529%",
+          "wPct": "10.227%",
+          "hPct": "10.438%",
+          "nextState": "doom_play",
+          "special": null,
+          "hitFxHover": "textures/ui/doom_ui/hitfx_doom_play_forward_hover.png",
+          "hitFxPress": "textures/ui/doom_ui/hitfx_doom_play_forward_press.png",
+          "sound": "random.click",
+          "soundVolume": 0.15
+        },
+        {
+          "hitId": "turn_right",
+          "hitTag": "§h§0§3",
+          "label": "Turn R",
+          "x": 311,
+          "y": 39,
+          "w": 36,
+          "h": 21,
+          "xPct": "88.447%",
+          "yPct": "19.529%",
+          "wPct": "10.227%",
+          "hPct": "10.438%",
+          "nextState": "doom_play",
+          "special": null,
+          "hitFxHover": "textures/ui/doom_ui/hitfx_doom_play_turn_right_hover.png",
+          "hitFxPress": "textures/ui/doom_ui/hitfx_doom_play_turn_right_press.png",
+          "sound": "random.click",
+          "soundVolume": 0.15
+        },
+        {
+          "hitId": "strafe_left",
+          "hitTag": "§h§0§4",
+          "label": "Strafe L",
+          "x": 233,
+          "y": 62,
+          "w": 36,
+          "h": 21,
+          "xPct": "66.288%",
+          "yPct": "31.313%",
+          "wPct": "10.227%",
+          "hPct": "10.438%",
+          "nextState": "doom_play",
+          "special": null,
+          "hitFxHover": "textures/ui/doom_ui/hitfx_doom_play_strafe_left_hover.png",
+          "hitFxPress": "textures/ui/doom_ui/hitfx_doom_play_strafe_left_press.png",
+          "sound": "random.click",
+          "soundVolume": 0.15
+        },
+        {
+          "hitId": "back",
+          "hitTag": "§h§0§5",
+          "label": "Back",
+          "x": 272,
+          "y": 62,
+          "w": 36,
+          "h": 21,
+          "xPct": "77.367%",
+          "yPct": "31.313%",
+          "wPct": "10.227%",
+          "hPct": "10.438%",
+          "nextState": "doom_play",
+          "special": null,
+          "hitFxHover": "textures/ui/doom_ui/hitfx_doom_play_back_hover.png",
+          "hitFxPress": "textures/ui/doom_ui/hitfx_doom_play_back_press.png",
+          "sound": "random.click",
+          "soundVolume": 0.15
+        },
+        {
+          "hitId": "strafe_right",
+          "hitTag": "§h§0§6",
+          "label": "Strafe R",
+          "x": 311,
+          "y": 62,
+          "w": 36,
+          "h": 21,
+          "xPct": "88.447%",
+          "yPct": "31.313%",
+          "wPct": "10.227%",
+          "hPct": "10.438%",
+          "nextState": "doom_play",
+          "special": null,
+          "hitFxHover": "textures/ui/doom_ui/hitfx_doom_play_strafe_right_hover.png",
+          "hitFxPress": "textures/ui/doom_ui/hitfx_doom_play_strafe_right_press.png",
+          "sound": "random.click",
+          "soundVolume": 0.15
+        },
+        {
+          "hitId": "fire",
+          "hitTag": "§h§0§7",
+          "label": "FIRE",
+          "x": 233,
+          "y": 97,
+          "w": 71,
+          "h": 25,
+          "xPct": "66.288%",
+          "yPct": "48.822%",
+          "wPct": "20.076%",
+          "hPct": "12.458%",
+          "nextState": "doom_play",
+          "special": null,
+          "hitFxHover": "textures/ui/doom_ui/hitfx_doom_play_fire_hover.png",
+          "hitFxPress": "textures/ui/doom_ui/hitfx_doom_play_fire_press.png",
+          "sound": "random.click",
+          "soundVolume": 0.01
+        },
+        {
+          "hitId": "use",
+          "hitTag": "§h§0§8",
+          "label": "USE",
+          "x": 307,
+          "y": 97,
+          "w": 40,
+          "h": 25,
+          "xPct": "87.216%",
+          "yPct": "48.822%",
+          "wPct": "11.458%",
+          "hPct": "12.458%",
+          "nextState": "doom_play",
+          "special": null,
+          "hitFxHover": "textures/ui/doom_ui/hitfx_doom_play_use_hover.png",
+          "hitFxPress": "textures/ui/doom_ui/hitfx_doom_play_use_press.png",
+          "sound": "random.click",
+          "soundVolume": 0.01
+        },
+        {
+          "hitId": "weapon",
+          "hitTag": "§h§0§9",
+          "label": "Weapon",
+          "x": 233,
+          "y": 135,
+          "w": 36,
+          "h": 18,
+          "xPct": "66.288%",
+          "yPct": "68.35%",
+          "wPct": "10.227%",
+          "hPct": "9.091%",
+          "nextState": "doom_play",
+          "special": null,
+          "hitFxHover": "textures/ui/doom_ui/hitfx_doom_play_weapon_hover.png",
+          "hitFxPress": "textures/ui/doom_ui/hitfx_doom_play_weapon_press.png",
+          "sound": "random.click"
+        },
+        {
+          "hitId": "enter",
+          "hitTag": "§h§1§0",
+          "label": "Enter",
+          "x": 272,
+          "y": 135,
+          "w": 36,
+          "h": 18,
+          "xPct": "77.367%",
+          "yPct": "68.35%",
+          "wPct": "10.227%",
+          "hPct": "9.091%",
+          "nextState": "doom_play",
+          "special": null,
+          "hitFxHover": "textures/ui/doom_ui/hitfx_doom_play_enter_hover.png",
+          "hitFxPress": "textures/ui/doom_ui/hitfx_doom_play_enter_press.png",
+          "sound": "random.orb"
+        },
+        {
+          "hitId": "menu",
+          "hitTag": "§h§1§1",
+          "label": "Menu",
+          "x": 311,
+          "y": 135,
+          "w": 36,
+          "h": 18,
+          "xPct": "88.447%",
+          "yPct": "68.35%",
+          "wPct": "10.227%",
+          "hPct": "9.091%",
+          "nextState": "doom_play",
+          "special": null,
+          "hitFxHover": "textures/ui/doom_ui/hitfx_doom_play_menu_hover.png",
+          "hitFxPress": "textures/ui/doom_ui/hitfx_doom_play_menu_press.png",
+          "sound": "random.click"
+        },
+        {
+          "hitId": "hold_toggle",
+          "hitTag": "§h§1§2",
+          "label": "HoldLock",
+          "x": 233,
+          "y": 157,
+          "w": 71,
+          "h": 17,
+          "xPct": "66.288%",
+          "yPct": "79.125%",
+          "wPct": "20.076%",
+          "hPct": "8.418%",
+          "nextState": "doom_play",
+          "special": null,
+          "hitFxHover": "textures/ui/doom_ui/hitfx_doom_play_hold_toggle_hover.png",
+          "hitFxPress": "textures/ui/doom_ui/hitfx_doom_play_hold_toggle_press.png",
+          "sound": "random.click"
+        },
+        {
+          "hitId": "stop",
+          "hitTag": "§h§1§3",
+          "label": "StopAll",
+          "x": 307,
+          "y": 157,
+          "w": 40,
+          "h": 17,
+          "xPct": "87.216%",
+          "yPct": "79.125%",
+          "wPct": "11.458%",
+          "hPct": "8.418%",
+          "nextState": "doom_play",
+          "special": null,
+          "hitFxHover": "textures/ui/doom_ui/hitfx_doom_play_stop_hover.png",
+          "hitFxPress": "textures/ui/doom_ui/hitfx_doom_play_stop_press.png",
+          "sound": "random.pop"
+        }
+      ],
+      "dynSlots": [
+        {
+          "slot": 26,
+          "dynId": "status",
+          "maskTag": "§9§0",
+          "tone": "main"
+        },
+        {
+          "slot": 25,
+          "dynId": "action",
+          "maskTag": "§9§0",
+          "tone": "main"
+        }
+      ],
+      "barSlots": [],
+      "canvasSlots": [
+        {
+          "slot": 23,
+          "canvasId": "screen",
+          "tileCol": 0,
+          "tileRow": 0,
+          "tag": "§c§0§1"
+        },
+        {
+          "slot": 22,
+          "canvasId": "screen",
+          "tileCol": 0,
+          "tileRow": 0,
+          "tag": "§c§0§2"
+        },
+        {
+          "slot": 21,
+          "canvasId": "screen",
+          "tileCol": 0,
+          "tileRow": 0,
+          "tag": "§c§0§3"
+        },
+        {
+          "slot": 20,
+          "canvasId": "screen",
+          "tileCol": 0,
+          "tileRow": 0,
+          "tag": "§c§0§4"
+        },
+        {
+          "slot": 19,
+          "canvasId": "screen",
+          "tileCol": 0,
+          "tileRow": 0,
+          "tag": "§c§0§5"
+        },
+        {
+          "slot": 18,
+          "canvasId": "screen",
+          "tileCol": 0,
+          "tileRow": 0,
+          "tag": "§c§0§6"
+        },
+        {
+          "slot": 24,
+          "canvasId": "screen",
+          "tileCol": 0,
+          "tileRow": 0,
+          "tag": "§c§0§0"
+        },
+        {
+          "slot": 17,
+          "canvasId": "screen",
+          "tileCol": 0,
+          "tileRow": 0,
+          "tag": "§c§9§8"
+        }
+      ]
+    }
+  }
+}

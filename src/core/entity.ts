@@ -12,7 +12,12 @@ export function parseEntityId(entityId: string): { ns: string; name: string } {
   return { ns: parts[0], name: parts[1] };
 }
 
-export function writeMenuEntityFiles(bpDir: string, rpDir: string, entityId: string): void {
+export function writeMenuEntityFiles(
+  bpDir: string,
+  rpDir: string,
+  entityId: string,
+  containerSize: 27 | 54 = 27,
+): void {
   const { ns, name } = parseEntityId(entityId);
   const fileStem = `${ns}_${name}`;
 
@@ -72,7 +77,7 @@ export function writeMenuEntityFiles(bpDir: string, rpDir: string, entityId: str
         },
         'minecraft:inventory': {
           container_type: 'container',
-          inventory_size: 27,
+          inventory_size: containerSize,
           private: false,
           can_be_siphoned_from: false,
         },

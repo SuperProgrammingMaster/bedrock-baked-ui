@@ -16,10 +16,12 @@ export function validateSiteBake(config: ResolvedBakedUiConfig): ValidationResul
     hitFxCount: 0,
     dynCount: 0,
     barCount: 0,
+    canvasCount: 0,
+    canvasSlotCount: 0,
     animCount: 0,
     motionCount: 0,
     maxButtonsPerState: 0,
-    maxSlotBudget: 25,
+    maxSlotBudget: site.containerSize - 2,
   };
 
   if (!fs.existsSync(site.manifestOut)) {
@@ -32,14 +34,34 @@ export function validateSiteBake(config: ResolvedBakedUiConfig): ValidationResul
   }
 
   const manifest = JSON.parse(fs.readFileSync(site.manifestOut, 'utf8')) as BakedSiteManifest;
+  const containerSize = manifest.containerSize ?? site.containerSize ?? 27;
+  const maxUsableSlots = containerSize - 2;
   stats.stateCount = manifest.stateCount ?? Object.keys(manifest.states ?? {}).length;
   stats.hitboxCount = manifest.hitboxCount ?? 0;
   stats.hitFxCount = manifest.hitFxCount ?? 0;
   stats.dynCount = manifest.dynCount ?? 0;
   stats.barCount = manifest.barCount ?? Object.keys(manifest.bars ?? {}).length;
+  stats.canvasCount = manifest.canvasCount ?? Object.keys(manifest.canvases ?? {}).length;
+  const uniqueCanvasSlots = new Set<number>();
+  for (const cv of Object.values(manifest.canvases ?? {})) {
+    if (cv.bankTiles && cv.subframes && cv.subframes > 1) {
+      for (const bank of cv.bankTiles) {
+        for (const grid of bank) {
+          for (const t of grid) uniqueCanvasSlots.add(t.slot);
+        }
+      }
+      if (cv.holdTiles) {
+        for (const t of cv.holdTiles) uniqueCanvasSlots.add(t.slot);
+      }
+      if (cv.bankCtrlSlot !== undefined) uniqueCanvasSlots.add(cv.bankCtrlSlot);
+    } else {
+      for (const t of cv.tiles) uniqueCanvasSlots.add(t.slot);
+    }
+  }
+  stats.canvasSlotCount = manifest.canvasSlotCount ?? uniqueCanvasSlots.size;
   stats.animCount = manifest.animCount ?? Object.keys(manifest.animations ?? {}).length;
   stats.motionCount = manifest.motionCount ?? Object.keys(manifest.motions ?? {}).length;
-  stats.maxSlotBudget = Math.max(0, 25 - stats.dynCount - stats.barCount);
+  stats.maxSlotBudget = Math.max(0, maxUsableSlots - stats.dynCount - stats.barCount - stats.canvasSlotCount);
 
   if (stats.stateCount <= 0) {
     issues.push({ level: 'error', code: 'NO_STATES', message: 'Manifest contains 0 states.' });
@@ -77,11 +99,11 @@ export function validateSiteBake(config: ResolvedBakedUiConfig): ValidationResul
     if (st.buttons.length > stats.maxButtonsPerState) {
       stats.maxButtonsPerState = st.buttons.length;
     }
-    if (st.buttons.length + stats.dynCount + stats.barCount > 25) {
+    if (st.buttons.length + stats.dynCount + stats.barCount + stats.canvasSlotCount > maxUsableSlots) {
       issues.push({
         level: 'error',
         code: 'SLOT_OVERFLOW',
-        message: `State '${st.key}' uses ${st.buttons.length} buttons + ${stats.dynCount} dyn + ${stats.barCount} bar slots = ${st.buttons.length + stats.dynCount + stats.barCount} > 25.`,
+        message: `State '${st.key}' uses ${st.buttons.length} buttons + ${stats.dynCount} dyn + ${stats.barCount} bar + ${stats.canvasSlotCount} canvas slots = ${st.buttons.length + stats.dynCount + stats.barCount + stats.canvasSlotCount} > ${maxUsableSlots}.`,
       });
     }
     for (const btn of st.buttons) {
@@ -187,6 +209,29 @@ export function validateSiteBake(config: ResolvedBakedUiConfig): ValidationResul
     }
   }
 
+  for (const cv of Object.values(manifest.canvases ?? {})) {
+    for (const rel of cv.glyphPages ?? []) {
+      const glyphPath = path.join(rpDir, rel);
+      if (!fs.existsSync(glyphPath)) {
+        issues.push({
+          level: 'error',
+          code: 'MISSING_CANVAS_GLYPH_PNG',
+          message: `Missing canvas glyph sheet PNG for '${cv.canvasId}': ${glyphPath}`,
+        });
+      } else {
+        try {
+          readPngDimensions(fs.readFileSync(glyphPath));
+        } catch (err) {
+          issues.push({
+            level: 'error',
+            code: 'INVALID_CANVAS_GLYPH_PNG',
+            message: `Canvas glyph sheet '${rel}' is invalid: ${(err as Error).message}`,
+          });
+        }
+      }
+    }
+  }
+
   // JsonUI structural checks
   const uiDir = path.join(rpDir, 'ui');
   const uiDefsPath = path.join(uiDir, '_ui_defs.json');
@@ -217,6 +262,13 @@ export function validateSiteBake(config: ResolvedBakedUiConfig): ValidationResul
     if (!text.includes(`${ns}.inv_overlay`)) {
       issues.push({ level: 'error', code: 'CHEST_MISSING_OVERLAY', message: `ui/chest_screen.json does not reference '${ns}.inv_overlay'.` });
     }
+    if (containerSize > 27 && !text.includes('large_chest_panel')) {
+      issues.push({
+        level: 'error',
+        code: 'CHEST_MISSING_LARGE_PANEL',
+        message: `ui/chest_screen.json is missing 'large_chest_panel' overrides required for containerSize=${containerSize}.`,
+      });
+    }
   }
 
   if (fs.existsSync(nsUiPath)) {
@@ -234,6 +286,19 @@ export function validateSiteBake(config: ResolvedBakedUiConfig): ValidationResul
             code: 'MISSING_MOTION_ANIM',
             message: `ui/${ns}.json is missing native animation '${animName}' for motion '${mot.motionKey}'.`,
           });
+        }
+      }
+    }
+    for (const cv of Object.values(manifest.canvases ?? {})) {
+      if (cv.subframes && cv.subframes > 1) {
+        for (const reqKey of [`cv_sf0_a`, `cv_${cv.canvasId}_bank_0`, `cv_${cv.canvasId}_bank_1`]) {
+          if (!text.includes(`"${reqKey}"`)) {
+            issues.push({
+              level: 'error',
+              code: 'MISSING_CANVAS_SUBFRAME_UI',
+              message: `ui/${ns}.json is missing Ping-Pong subframe definition '${reqKey}' for canvas '${cv.canvasId}'.`,
+            });
+          }
         }
       }
     }

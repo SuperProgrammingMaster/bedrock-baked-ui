@@ -27,6 +27,21 @@ export class ItemStack {
     this.typeId = typeId;
     this.amount = amount;
     this.nameTag = undefined;
+    this._lore = [];
+  }
+  setLore(loreList = []) {
+    if (loreList.length > 100) {
+      throw new RangeError(`Lore line count ${loreList.length} exceeds 100`);
+    }
+    for (const line of loreList) {
+      if (String(line).length > 1000) {
+        throw new RangeError(`Lore line length ${String(line).length} exceeds 1000`);
+      }
+    }
+    this._lore = loreList.map((l) => String(l));
+  }
+  getLore() {
+    return [...this._lore];
   }
 }
 
@@ -44,7 +59,12 @@ export class MockContainer {
 }
 
 let nextEntityId = 1;
+let defaultContainerSize = 27;
 export const allEntities = [];
+
+export function setMockContainerSize(size) {
+  defaultContainerSize = size;
+}
 
 export class MockEntity {
   constructor(typeId, location) {
@@ -53,7 +73,7 @@ export class MockEntity {
     this.location = location;
     this.isValid = true;
     this.nameTag = '';
-    this.container = new MockContainer(27);
+    this.container = new MockContainer(defaultContainerSize);
     allEntities.push(this);
   }
   getComponent(id) {

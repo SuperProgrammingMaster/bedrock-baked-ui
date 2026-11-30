@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>DOOM · OreUI Edition</title>
+<style>
+  @font-face {
+    font-family: "Minecraft Ten";
+    src: url("./fonts/Minecraft-Ten.otf") format("opentype");
+  }
+  @font-face {
+    font-family: "Minecraft Seven";
+    src: url("./fonts/Minecraft-Seven.otf") format("opentype");
+  }
+  @font-face {
+    font-family: "NotoSans Bold";
+    src: url("./fonts/NotoSans-Bold.ttf") format("truetype");
+  }
+
+  :root {
+    --ore-neutral-bg: #48494A;
+    --ore-neutral-bg-hover: #58585A;
+    --ore-neutral-bg-press: #313233;
+    --ore-neutral-shadow: #313233;
+    --ore-neutral-text: #FFFFFF;
+    --ore-neutral-dim: #D0D1D4;
+    --ore-border: #1E1E1F;
+
+    --ore-surface-80: #313233;
+    --ore-surface-90: #242425;
+    --ore-surface-60: #58585A;
+    --ore-header-bg: #E6E8EB;
+    --ore-header-lip: #B1B2B5;
+
+    --ore-sec-bg: #D0D1D4;
+    --ore-sec-hover: #B1B2B5;
+    --ore-sec-press: #B1B2B5;
+    --ore-sec-shadow: #58585A;
+    --ore-sec-text: #1E1E1F;
+
+    --ore-pri-bg: #3C8527;
+    --ore-pri-hover: #2A641C;
+    --ore-pri-press: #1D4D13;
+    --ore-pri-shadow: #1D4D13;
+
+    --ore-red-bg: #CA3636;
+    --ore-red-hover: #C02D2D;
+    --ore-red-press: #AD1D1D;
+    --ore-red-shadow: #AD1D1D;
+
+    --ore-realms-bg: #7345E5;
+    --ore-realms-hover: #5D2CC6;
+    --ore-realms-press: #4A1CAC;
+    --ore-realms-shadow: #4A1CAC;
+
+    --ore-notice-bg: #D3791F;
+    --ore-notice-hover: #C26B15;
+    --ore-notice-press: #A65B11;
+    --ore-notice-shadow: #A65B11;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; border-radius: 0; }
+  html, body {
+    width: 1056px;
+    height: 594px;
+    overflow: hidden;
+    font-family: "NotoSans Bold", "Segoe UI", system-ui, sans-serif;
+    background: var(--ore-border);
+    color: var(--ore-neutral-text);
+  }
+  #cabinet {
+    position: relative;
+    width: 1056px;
+    height: 594px;
+    background: var(--ore-neutral-bg);
+    overflow: hidden;
+  }
+  .a { position: absolute; overflow: hidden; }
+
+  /* Top OreUI Header Bar */
+  .ore-header {
+    left: 0; top: 0; width: 1056px; height: 44px;
+    background: var(--ore-header-bg);
+    border-bottom: 4px solid var(--ore-header-lip);
+    box-shadow: 0 2px 0 var(--ore-border);
+  }
+  .ore-brand {
+    left: 16px; top: 4px; width: 400px; height: 32px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .ore-badge-sq {
+    width: 14px; height: 14px;
+    background: var(--ore-pri-bg);
+    border: 2px solid var(--ore-border);
+    box-shadow: inset 2px 2px rgba(255, 255, 255, 0.35);
+    flex-shrink: 0;
+  }
+  .ore-title-ten {
+    font-family: "Minecraft Ten", sans-serif;
+    font-size: 24px;
+    line-height: 1;
+    letter-spacing: 1.5px;
+    color: var(--ore-sec-text);
+    padding-top: 2px;
+  }
+
+  /* Left Viewport Stage */
+  .ore-stage {
+    left: 0; top: 46px; width: 684px; height: 492px;
+    background: var(--ore-neutral-bg);
+  }
+  .ore-card {
+    left: 14px; top: 14px; width: 656px; height: 464px;
+    background: var(--ore-surface-80);
+    border: 2px solid var(--ore-border);
+    box-shadow: inset 2px 2px var(--ore-surface-60), inset -2px -2px var(--ore-surface-90);
+  }
+  .crt-well-frame {
+    left: 7px; top: 27px; width: 638px; height: 406px;
+    background: var(--ore-border);
+    border: 2px solid var(--ore-border);
+    box-shadow: inset 0 2px var(--ore-surface-90);
+  }
+  .crt-well {
+    background: #000000;
+    display: flex; align-items: center; justify-content: center;
+    color: #8C8D90;
+    font-family: "Minecraft Seven", Consolas, monospace;
+    font-size: 14px;
+  }
+
+  /* Right OreUI Sidebar Control Deck */
+  .ore-sidebar {
+    left: 684px; top: 46px; width: 372px; height: 492px;
+    background: var(--ore-surface-80);
+    border-left: 2px solid var(--ore-border);
+    box-shadow: inset 2px 2px rgba(255, 255, 255, 0.06);
+  }
+  .deck-title {
+    font-family: "Minecraft Ten", sans-serif;
+    font-size: 19px;
+    letter-spacing: 1px;
+    color: var(--ore-neutral-text);
+    line-height: 22px;
+  }
+  .ore-divider {
+    background: transparent;
+    box-shadow: inset 0 2px var(--ore-border), inset 0 -2px var(--ore-surface-60);
+  }
+  .section-lbl {
+    font-family: "Minecraft Seven", sans-serif;
+    font-size: 12px;
+    letter-spacing: 0.8px;
+    color: var(--ore-neutral-dim);
+    line-height: 18px;
+  }
+
+  /* Base OreUI 3D Beveled Button */
+  .btn {
+    border: 2px solid var(--ore-border);
+    padding: 0 4px 4px 4px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+    cursor: pointer;
+    font-family: "NotoSans Bold", sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+  .btn .sub {
+    font-family: "Minecraft Seven", sans-serif;
+    font-size: 10px;
+    margin-top: 2px;
+    letter-spacing: 0.4px;
+  }
+
+  /* Header Right Close Button (OreUI header_item_right + red hover/active) */
+  .btn-hdr-close {
+    border: 0;
+    border-left: 2px solid #A1A3A5;
+    padding: 2px 0 0 0;
+    background: var(--ore-header-bg);
+    box-shadow: inset 2px 0 #FFFFFF;
+    color: var(--ore-sec-text);
+    font-family: "Minecraft Ten", sans-serif;
+    font-size: 16px;
+    letter-spacing: 0.8px;
+  }
+  .btn-hdr-close:hover {
+    background: var(--ore-red-bg);
+    border-left: 2px solid var(--ore-border);
+    box-shadow: inset 2px 2px rgba(255, 255, 255, 0.3), inset -2px -2px rgba(255, 255, 255, 0.15);
+    color: #FFFFFF;
+  }
+  .btn-hdr-close:active {
+    background: var(--ore-red-press);
+    border-left: 2px solid var(--ore-border);
+    box-shadow: inset 0 3px var(--ore-border);
+    padding: 5px 0 0 0;
+    color: #FFFFFF;
+  }
+
+  /* OreUI Secondary Gray (Movement Keys) */
+  .btn-sec {
+    background: var(--ore-sec-bg);
+    color: var(--ore-sec-text);
+    box-shadow:
+      inset 0 -4px var(--ore-sec-shadow),
+      inset 3px 3px rgba(255, 255, 255, 0.6),
+      inset -3px -7px rgba(255, 255, 255, 0.4);
+  }
+  .btn-sec .sub { color: #48494A; }
+  .btn-sec:hover {
+    background: var(--ore-sec-hover);
+    box-shadow:
+      inset 0 -4px var(--ore-sec-shadow),
+      inset 3px 3px rgba(255, 255, 255, 0.8),
+      inset -3px -7px rgba(255, 255, 255, 0.6);
+  }
+  .btn-sec:active {
+    background: var(--ore-sec-press);
+    padding: 4px 4px 0 4px;
+    box-shadow:
+      inset 0 4px var(--ore-border),
+      inset 3px 6px rgba(255, 255, 255, 0.55),
+      inset -3px -3px rgba(255, 255, 255, 0.45);
+  }
+
+  /* OreUI Destructive Red (FIRE!) */
+  .btn-fire {
+    background: var(--ore-red-bg);
+    color: #FFFFFF;
+    font-family: "Minecraft Ten", sans-serif;
+    font-size: 22px;
+    letter-spacing: 1.5px;
+    box-shadow:
+      inset 0 -4px var(--ore-red-shadow),
+      inset 3px 3px rgba(255, 255, 255, 0.25),
+      inset -3px -7px rgba(255, 255, 255, 0.14);
+  }
+  .btn-fire:hover {
+    background: var(--ore-red-hover);
+    box-shadow:
+      inset 0 -4px var(--ore-red-shadow),
+      inset 3px 3px rgba(255, 255, 255, 0.45),
+      inset -3px -7px rgba(255, 255, 255, 0.30);
+  }
+  .btn-fire:active {
+    background: var(--ore-red-press);
+    padding: 4px 4px 0 4px;
+    box-shadow:
+      inset 0 4px var(--ore-border),
+      inset 3px 6px rgba(255, 255, 255, 0.35),
+      inset -3px -3px rgba(255, 255, 255, 0.25);
+  }
+
+  /* OreUI Primary Green (USE) */
+  .btn-use {
+    background: var(--ore-pri-bg);
+    color: #FFFFFF;
+    font-size: 16px;
+    letter-spacing: 0.8px;
+    box-shadow:
+      inset 0 -4px var(--ore-pri-shadow),
+      inset 3px 3px rgba(255, 255, 255, 0.24),
+      inset -3px -7px rgba(255, 255, 255, 0.14);
+  }
+  .btn-use .sub { color: #A0E081; }
+  .btn-use:hover {
+    background: var(--ore-pri-hover);
+    box-shadow:
+      inset 0 -4px var(--ore-pri-shadow),
+      inset 3px 3px rgba(255, 255, 255, 0.40),
+      inset -3px -7px rgba(255, 255, 255, 0.28);
+  }
+  .btn-use:active {
+    background: var(--ore-pri-press);
+    padding: 4px 4px 0 4px;
+    box-shadow:
+      inset 0 4px var(--ore-border),
+      inset 3px 6px rgba(255, 255, 255, 0.35),
+      inset -3px -3px rgba(255, 255, 255, 0.22);
+  }
+
+  /* OreUI Dark Neutral (WEAPON / ENTER / MENU) */
+  .btn-util {
+    background: var(--ore-neutral-bg);
+    color: #FFFFFF;
+    font-size: 12px;
+    box-shadow:
+      inset 0 -4px var(--ore-neutral-shadow),
+      inset 3px 3px rgba(255, 255, 255, 0.22),
+      inset -3px -7px rgba(255, 255, 255, 0.10);
+  }
+  .btn-util .sub { color: var(--ore-neutral-dim); }
+  .btn-util:hover {
+    background: var(--ore-neutral-bg-hover);
+    border-color: #FFFFFF;
+    box-shadow:
+      inset 0 -4px var(--ore-neutral-shadow),
+      inset 3px 3px rgba(255, 255, 255, 0.30),
+      inset -3px -7px rgba(255, 255, 255, 0.16);
+  }
+  .btn-util:active {
+    background: var(--ore-neutral-bg-press);
+    padding: 4px 4px 0 4px;
+    box-shadow:
+      inset 0 4px var(--ore-border),
+      inset 3px 6px rgba(255, 255, 255, 0.20),
+      inset -3px -3px rgba(255, 255, 255, 0.12);
+  }
+
+  /* OreUI Realms Purple (HOLD LOCK) */
+  .btn-hold {
+    background: var(--ore-realms-bg);
+    color: #FFFFFF;
+    font-size: 12px;
+    letter-spacing: 0.4px;
+    box-shadow:
+      inset 0 -4px var(--ore-realms-shadow),
+      inset 3px 3px rgba(255, 255, 255, 0.25),
+      inset -3px -7px rgba(255, 255, 255, 0.14);
+  }
+  .btn-hold:hover {
+    background: var(--ore-realms-hover);
+    box-shadow:
+      inset 0 -4px var(--ore-realms-shadow),
+      inset 3px 3px rgba(255, 255, 255, 0.42),
+      inset -3px -7px rgba(255, 255, 255, 0.28);
+  }
+  .btn-hold:active {
+    background: var(--ore-realms-press);
+    padding: 4px 4px 0 4px;
+    box-shadow:
+      inset 0 4px var(--ore-border),
+      inset 3px 6px rgba(255, 255, 255, 0.32),
+      inset -3px -3px rgba(255, 255, 255, 0.22);
+  }
+
+  /* OreUI Notice Orange (STOP ALL) */
+  .btn-stop {
+    background: var(--ore-notice-bg);
+    color: #FFFFFF;
+    font-size: 12px;
+    letter-spacing: 0.4px;
+    box-shadow:
+      inset 0 -4px var(--ore-notice-shadow),
+      inset 3px 3px rgba(255, 255, 255, 0.28),
+      inset -3px -7px rgba(255, 255, 255, 0.15);
+  }
+  .btn-stop:hover {
+    background: var(--ore-notice-hover);
+    box-shadow:
+      inset 0 -4px var(--ore-notice-shadow),
+      inset 3px 3px rgba(255, 255, 255, 0.45),
+      inset -3px -7px rgba(255, 255, 255, 0.28);
+  }
+  .btn-stop:active {
+    background: var(--ore-notice-press);
+    padding: 4px 4px 0 4px;
+    box-shadow:
+      inset 0 4px var(--ore-border),
+      inset 3px 6px rgba(255, 255, 255, 0.35),
+      inset -3px -3px rgba(255, 255, 255, 0.22);
+  }
+
+  /* Bottom OreUI Footer & Recessed Text-Field Wells */
+  .ore-footer {
+    left: 0; top: 538px; width: 1056px; height: 56px;
+    background: var(--ore-surface-80);
+    border-top: 2px solid var(--ore-border);
+    box-shadow: inset 0 2px var(--ore-surface-60);
+  }
+  .field-well {
+    background: var(--ore-surface-90);
+    border: 2px solid var(--ore-border);
+    box-shadow: inset 0 3px #181819;
+  }
+  .dyn {
+    background-color: #242425;
+    color: #FFFFFF;
+    font-family: "NotoSans Bold", sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex; align-items: center;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div id="cabinet">
+  <!-- Top Light OreUI Header -->
+  <div class="a ore-header">
+    <div class="a ore-brand">
+      <div class="ore-badge-sq"></div>
+      <span class="ore-title-ten">DOOM</span>
+    </div>
+    <div class="a btn btn-hdr-close" data-hit="close" data-special="close" data-hit-fx="1" data-sound="random.pop" data-label="Exit" style="left:952px;top:0;width:104px;height:40px;">EXIT</div>
+  </div>
+
+  <!-- Left Viewport Stage Hosting Live DOOM Framebuffer -->
+  <div class="a ore-stage">
+    <div class="a ore-card">
+      <div class="a crt-well-frame"></div>
+      <div id="doom_screen"
+           class="a crt-well"
+           data-canvas="screen"
+           data-canvas-width="320"
+           data-canvas-height="100"
+           data-canvas-palette="doom64"
+           data-canvas-packing="2x1"
+           data-canvas-cell-px="8"
+           data-canvas-lore-only="1"
+           data-canvas-subframes="3"
+           data-canvas-gap-fill="0"
+           data-canvas-scale="0.20"
+           data-canvas-line-padding="-1"
+           style="left:10px;top:30px;width:632px;height:400px;">
+        DOOM LIVE DISPLAY
+      </div>
+    </div>
+  </div>
+
+  <!-- Right OreUI Control Deck -->
+  <div class="a ore-sidebar">
+    <div class="a deck-title" style="left:14px;top:12px;width:342px;height:22px;">CONTROLS</div>
+    <div class="a ore-divider" style="left:14px;top:38px;width:342px;height:4px;"></div>
+
+    <div class="a section-lbl" style="left:14px;top:48px;width:342px;height:18px;">MOVEMENT &amp; AIM</div>
+    <div class="a btn btn-sec" data-hit="turn_left" data-hit-fx="1" data-sound="random.click" data-sound-volume="0.15" data-label="Turn L" style="left:14px;top:70px;width:108px;height:62px;">&lt;&lt; TURN<span class="sub">LEFT</span></div>
+    <div class="a btn btn-sec" data-hit="forward" data-hit-fx="1" data-sound="random.click" data-sound-volume="0.15" data-label="Forward" style="left:131px;top:70px;width:108px;height:62px;">^ FWD<span class="sub">MOVE</span></div>
+    <div class="a btn btn-sec" data-hit="turn_right" data-hit-fx="1" data-sound="random.click" data-sound-volume="0.15" data-label="Turn R" style="left:248px;top:70px;width:108px;height:62px;">TURN &gt;&gt;<span class="sub">RIGHT</span></div>
+
+    <div class="a btn btn-sec" data-hit="strafe_left" data-hit-fx="1" data-sound="random.click" data-sound-volume="0.15" data-label="Strafe L" style="left:14px;top:140px;width:108px;height:62px;">&lt; STRAF<span class="sub">LEFT</span></div>
+    <div class="a btn btn-sec" data-hit="back" data-hit-fx="1" data-sound="random.click" data-sound-volume="0.15" data-label="Back" style="left:131px;top:140px;width:108px;height:62px;">v BACK<span class="sub">MOVE</span></div>
+    <div class="a btn btn-sec" data-hit="strafe_right" data-hit-fx="1" data-sound="random.click" data-sound-volume="0.15" data-label="Strafe R" style="left:248px;top:140px;width:108px;height:62px;">STRAF &gt;<span class="sub">RIGHT</span></div>
+
+    <div class="a ore-divider" style="left:14px;top:212px;width:342px;height:4px;"></div>
+
+    <div class="a section-lbl" style="left:14px;top:222px;width:342px;height:18px;">COMBAT &amp; INTERACT</div>
+    <div class="a btn btn-fire" data-hit="fire" data-hit-fx="1" data-sound="random.click" data-sound-volume="0.01" data-label="FIRE" style="left:14px;top:244px;width:212px;height:74px;">FIRE!</div>
+    <div class="a btn btn-use" data-hit="use" data-hit-fx="1" data-sound="random.click" data-sound-volume="0.01" data-label="USE" style="left:235px;top:244px;width:121px;height:74px;">USE<span class="sub">DOOR / SW</span></div>
+
+    <div class="a ore-divider" style="left:14px;top:328px;width:342px;height:4px;"></div>
+
+    <div class="a section-lbl" style="left:14px;top:338px;width:342px;height:18px;">SYSTEM &amp; WEAPON</div>
+    <div class="a btn btn-util" data-hit="weapon" data-hit-fx="1" data-sound="random.click" data-label="Weapon" style="left:14px;top:360px;width:108px;height:54px;">WEAPON<span class="sub">CYCLE</span></div>
+    <div class="a btn btn-util" data-hit="enter" data-hit-fx="1" data-sound="random.orb" data-label="Enter" style="left:131px;top:360px;width:108px;height:54px;">ENTER<span class="sub">CONFIRM</span></div>
+    <div class="a btn btn-util" data-hit="menu" data-hit-fx="1" data-sound="random.click" data-label="Menu" style="left:248px;top:360px;width:108px;height:54px;">MENU<span class="sub">ESC</span></div>
+
+    <div class="a btn btn-hold" data-hit="hold_toggle" data-hit-fx="1" data-sound="random.click" data-label="HoldLock" style="left:14px;top:424px;width:212px;height:50px;">HOLD LOCK · TOGGLE</div>
+    <div class="a btn btn-stop" data-hit="stop" data-hit-fx="1" data-sound="random.pop" data-label="StopAll" style="left:235px;top:424px;width:121px;height:50px;">STOP ALL</div>
+  </div>
+
+  <!-- Bottom OreUI Telemetry Footer -->
+  <div class="a ore-footer">
+    <div class="a field-well" style="left:14px;top:9px;width:656px;height:38px;">
+      <div class="a dyn" data-dyn="status" data-dyn-scale="0.95" data-dyn-align="left" style="left:6px;top:6px;width:640px;height:22px;">Connecting to DOOM compute server...</div>
+    </div>
+    <div class="a field-well" style="left:684px;top:9px;width:358px;height:38px;">
+      <div class="a dyn" data-dyn="action" data-dyn-scale="0.95" data-dyn-align="right" style="left:6px;top:6px;width:342px;height:22px;">Ready · Hold Compass or !doom</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.__BAKE__ = {
+    getStateKey: () => 'doom_play',
+    setStateKey: () => {},
+    clickHit: () => 'doom_play',
+    getMeta: () => ({ url: 'baked://doom', title: 'DOOM Arcade' }),
+  };
+</script>
+</body>
+</html>

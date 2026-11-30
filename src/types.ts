@@ -3,6 +3,9 @@
 
 export type HitboxTheme = 'gold' | 'classic' | 'neon' | 'minimal';
 export type HudChannel = 'subtitle' | 'title';
+export type MenuContainerSize = 27 | 54;
+export type CanvasPaletteId = 'doom' | 'doom64' | 'rgb332' | 'doom16' | 'rgb16' | 'doom32';
+export type CanvasPacking = '1x1' | '2x1' | '1x2';
 
 export interface BakedButton {
   readonly hitId: string;
@@ -18,6 +21,7 @@ export interface BakedButton {
   readonly hPct: string;
   readonly nextState: string;
   readonly special: string | null;
+  readonly keyBind?: string;
   readonly hitFxHover?: string;
   readonly hitFxPress?: string;
   readonly sound?: string;
@@ -59,6 +63,70 @@ export interface BakedBarSpec {
   readonly states: readonly string[];
 }
 
+export interface BakedCanvasTile {
+  readonly slot: number;
+  readonly tileCol: number;
+  readonly tileRow: number;
+  readonly x: number;
+  readonly y: number;
+  readonly cols: number;
+  readonly rows: number;
+  readonly tag: string;
+  readonly xPct?: string;
+  readonly yPct?: string;
+  readonly wPct?: string;
+  readonly hPct?: string;
+  readonly offsetXGui?: number;
+  readonly offsetYGui?: number;
+}
+
+export interface BakedCanvasSpec {
+  readonly canvasId: string;
+  readonly width: number;
+  readonly height: number;
+  readonly palette: CanvasPaletteId;
+  readonly paletteRgb: readonly (readonly [number, number, number])[];
+  readonly packing: CanvasPacking;
+  readonly glyphPage: number;
+  readonly glyphPages: readonly string[];
+  readonly cellPx: number;
+  readonly fontType?: 'default' | 'smooth';
+  readonly fontScale: number;
+  readonly linePadding: number;
+  readonly gapFill: boolean;
+  readonly useLore: boolean;
+  readonly loreOnly?: boolean;
+  readonly subframes?: 1 | 2 | 3;
+  readonly bankCtrlSlot?: number;
+  readonly bankTags?: readonly [string, string];
+  readonly bankTiles?: readonly [readonly (readonly BakedCanvasTile[])[], readonly (readonly BakedCanvasTile[])[]];
+  readonly holdTiles?: readonly BakedCanvasTile[];
+  readonly maxGlyphsPerLine: number;
+  readonly maxLinesPerSlot: number;
+  readonly tileCols: number;
+  readonly tileRows: number;
+  readonly xPct: string;
+  readonly yPct: string;
+  readonly wPct: string;
+  readonly hPct: string;
+  readonly tiles: readonly BakedCanvasTile[];
+  readonly states: readonly string[];
+}
+
+export interface BakedCanvasSlot {
+  readonly slot: number;
+  readonly canvasId: string;
+  readonly tileCol: number;
+  readonly tileRow: number;
+  readonly tag: string;
+}
+
+export interface BakedCanvasTilePayload {
+  readonly slot: number;
+  readonly nameTag: string;
+  readonly lore?: readonly string[];
+}
+
 export interface BakedState {
   readonly key: string;
   readonly index: number;
@@ -70,6 +138,7 @@ export interface BakedState {
   readonly buttons: readonly BakedButton[];
   readonly dynSlots?: readonly BakedDynSlot[];
   readonly barSlots?: readonly BakedBarSlot[];
+  readonly canvasSlots?: readonly BakedCanvasSlot[];
 }
 
 export interface BakedAnimationPlacement {
@@ -162,6 +231,7 @@ export interface BakedSiteManifest {
   readonly version: number;
   readonly namespace: string;
   readonly entityId: string;
+  readonly containerSize?: MenuContainerSize;
   readonly routerTag: string;
   readonly invTitleTag: string;
   readonly viewport: readonly number[];
@@ -175,9 +245,12 @@ export interface BakedSiteManifest {
   readonly motionCount?: number;
   readonly dynCount: number;
   readonly barCount?: number;
+  readonly canvasCount?: number;
+  readonly canvasSlotCount?: number;
   readonly animations: Record<string, BakedAnimationSpec>;
   readonly motions?: Record<string, BakedMotionSpec>;
   readonly bars?: Record<string, BakedBarSpec>;
+  readonly canvases?: Record<string, BakedCanvasSpec>;
   readonly states: Record<string, BakedState>;
 }
 
@@ -275,8 +348,10 @@ export interface SiteBakeConfig {
   backdropColor?: [number, number, number];
   /** Quantize opaque PNGs to 256-color indexed PNG to shrink pack size (default: true). */
   quantize?: boolean;
-  /** Emit invisible 27-slot container entity files into BP & RP (default: true). */
+  /** Emit invisible 27-slot or 54-slot container entity files into BP & RP (default: true). */
   emitEntity?: boolean;
+  /** Container inventory slot count: 27 (small chest) or 54 (large chest). Default: 27. */
+  containerSize?: MenuContainerSize;
   /** Emit ActionFormData fallback rules in ui/server_form.json (default: true). */
   emitActionForm?: boolean;
   /** Hidden marker tag used for ActionFormData routing (default: '§w§b'). */
@@ -338,6 +413,7 @@ export interface ResolvedSiteBakeConfig {
   backdropColor: [number, number, number];
   quantize: boolean;
   emitEntity: boolean;
+  containerSize: MenuContainerSize;
   emitActionForm: boolean;
   routerTag: string;
   invTitleTag: string;
@@ -379,6 +455,8 @@ export interface SiteBakeResult {
   motionCount: number;
   dynCount: number;
   barCount: number;
+  canvasCount: number;
+  canvasSlotCount: number;
   totalBytes: number;
 }
 
@@ -406,6 +484,8 @@ export interface ValidationResult {
     hitFxCount: number;
     dynCount: number;
     barCount: number;
+    canvasCount: number;
+    canvasSlotCount: number;
     animCount: number;
     motionCount: number;
     maxButtonsPerState: number;

@@ -1,0 +1,626 @@
+{
+  "format_version": "1.14.0",
+  "sound_definitions": {
+    "doom.barexp": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/barexp",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.bdcls": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/bdcls",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.bdopn": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/bdopn",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.bfg": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/bfg",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.bgact": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/bgact",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.bgdth1": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/bgdth1",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.bgdth2": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/bgdth2",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.bgsit1": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/bgsit1",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.bgsit2": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/bgsit2",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.brsdth": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/brsdth",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.brssit": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/brssit",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.cacdth": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/cacdth",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.cacsit": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/cacsit",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.claw": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/claw",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.cybdth": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/cybdth",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.cybsit": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/cybsit",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.dmact": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/dmact",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.dmpain": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/dmpain",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.dorcls": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/dorcls",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.doropn": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/doropn",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.firsht": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/firsht",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.firxpl": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/firxpl",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.getpow": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/getpow",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.hoof": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/hoof",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.itemup": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/itemup",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.itmbk": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/itmbk",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.jump": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/jump",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.metal": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/metal",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.noway": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/noway",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.oof": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/oof",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.ouch": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/ouch",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.pdiehi": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/pdiehi",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.pistol": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/pistol",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.plasma": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/plasma",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.pldeth": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/pldeth",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.plpain": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/plpain",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.podth1": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/podth1",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.podth2": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/podth2",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.podth3": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/podth3",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.popain": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/popain",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.posact": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/posact",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.posit1": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/posit1",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.posit2": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/posit2",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.posit3": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/posit3",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.pstart": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/pstart",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.pstop": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/pstop",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.punch": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/punch",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.rlaunc": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/rlaunc",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.rxplod": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/rxplod",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.sawful": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/sawful",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.sawhit": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/sawhit",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.sawidl": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/sawidl",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.sawup": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/sawup",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.sgcock": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/sgcock",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.sgtatk": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/sgtatk",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.sgtdth": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/sgtdth",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.sgtsit": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/sgtsit",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.shotgn": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/shotgn",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.sklatk": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/sklatk",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.skldth": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/skldth",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.slop": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/slop",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.spidth": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/spidth",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.spisit": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/spisit",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.stnmov": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/stnmov",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.swtchn": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/swtchn",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.swtchx": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/swtchx",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.telept": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/telept",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.tink": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/tink",
+          "load_on_low_memory": true
+        }
+      ]
+    },
+    "doom.wpnup": {
+      "category": "player",
+      "sounds": [
+        {
+          "name": "sounds/doom/wpnup",
+          "load_on_low_memory": true
+        }
+      ]
+    }
+  }
+}

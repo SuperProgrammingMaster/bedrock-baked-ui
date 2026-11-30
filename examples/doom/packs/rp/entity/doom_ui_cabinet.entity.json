@@ -1,0 +1,21 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "doom_ui:cabinet",
+      "min_engine_version": "1.8.0",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/doom_ui/empty"
+      },
+      "geometry": {
+        "default": "geometry.doom_ui.cabinet"
+      },
+      "render_controllers": [
+        "controller.render.doom_ui.cabinet"
+      ]
+    }
+  }
+}

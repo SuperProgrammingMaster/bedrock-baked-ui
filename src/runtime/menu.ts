@@ -9,7 +9,7 @@ import {
   system,
   world,
 } from '@minecraft/server';
-import type { BakedButton, BakedSiteManifest } from '../types.js';
+import type { BakedButton, BakedCanvasTilePayload, BakedSiteManifest } from '../types.js';
 import {
   applyBakedButton,
   buildActionFormSpec,
@@ -21,6 +21,7 @@ import {
   resolveRouteKey,
   spotInFront,
   type BakedMenuState,
+  type InvSlotSpec,
 } from './sim.js';
 
 export interface BakedMenuOptions {
@@ -42,6 +43,8 @@ export interface BakedMenuOptions {
   resolveDynamicValues?: (player: Player, state: BakedMenuState) => Record<string, string>;
   /** Resolves live 0..100 percentage values for every `[data-bar="id"]` present in the current state. */
   resolveBarValues?: (player: Player, state: BakedMenuState) => Record<string, number>;
+  /** Resolves synchronous `[data-canvas="id"]` tile payloads on container sync (optional; use `syncCanvasTiles` for async streaming). */
+  resolveCanvasFrames?: (player: Player, state: BakedMenuState) => Record<string, readonly BakedCanvasTilePayload[]>;
   /** Called whenever a player clicks a baked button (after `state.bakedKey` advances to `button.nextState`). */
   onButtonClick?: (player: Player, button: BakedButton, state: BakedMenuState) => void;
   /** Called when a `data-special="close"` button is clicked or the menu is explicitly closed. */
@@ -87,6 +90,7 @@ export class BakedMenuManager {
   private readonly lastHeld = new Map<string, boolean>();
   private readonly lastTakenMarker = new Map<string, { tag: string; tick: number }>();
   private readonly formTokens = new Map<string, number>();
+  private readonly cachedCanvasSlots = new Map<string, Map<number, BakedCanvasTilePayload>>();
 
   private installed = false;
   private pollRunId: number | undefined;
@@ -135,6 +139,75 @@ export class BakedMenuManager {
   /** Returns the name of the player that owns the given menu entity id, if any. */
   getOwnerName(entityId: string): string | undefined {
     return this.entityOwners.get(entityId);
+  }
+
+  /** Returns all valid online players that currently have an active menu entity spawned. */
+  getOpenPlayers(): Player[] {
+    const out: Player[] = [];
+    for (const p of world.getAllPlayers()) {
+      if (!p.isValid) continue;
+      if (this.isOpen(p.name)) out.push(p);
+    }
+    return out;
+  }
+
+  private payloadEqual(a: BakedCanvasTilePayload, b: BakedCanvasTilePayload): boolean {
+    if (a.nameTag !== b.nameTag) return false;
+    const la = a.lore;
+    const lb = b.lore;
+    const lenA = la?.length ?? 0;
+    const lenB = lb?.length ?? 0;
+    if (lenA !== lenB) return false;
+    for (let i = 0; i < lenA; i++) {
+      if (la![i] !== lb![i]) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Immediately writes (dirty or full) `[data-canvas]` tile payloads into the player's open menu
+   * container without touching button or dynamic slots. Compares against in-memory cache so
+   * unchanged tiles incur zero `getItem`/`getLore` readbacks.
+   */
+  syncCanvasTiles(
+    player: Player,
+    tiles: readonly BakedCanvasTilePayload[],
+    opts?: { trustDirty?: boolean },
+  ): number {
+    if (!player.isValid || tiles.length === 0) return 0;
+    let cache = this.cachedCanvasSlots.get(player.name);
+    if (!cache) {
+      cache = new Map();
+      this.cachedCanvasSlots.set(player.name, cache);
+    }
+
+    const e = this.menuEntities.get(player.name);
+    if (!e?.isValid) {
+      for (const t of tiles) cache.set(t.slot, t);
+      return 0;
+    }
+    const c = invOf(e);
+    if (!c) return 0;
+
+    const trustDirty = opts?.trustDirty === true;
+    const maxSlots = Math.min(this.manifest.containerSize ?? 27, c.size);
+    let updated = 0;
+    for (const t of tiles) {
+      if (t.slot < 1 || t.slot >= maxSlots) continue;
+      if (!trustDirty) {
+        const prev = cache.get(t.slot);
+        if (prev && this.payloadEqual(prev, t)) continue;
+      }
+      cache.set(t.slot, t);
+      const item = new ItemStack(MENU_MARKER_ITEM, 1);
+      item.nameTag = t.nameTag;
+      if (t.lore && t.lore.length > 0) {
+        item.setLore(t.lore as string[]);
+      }
+      c.setItem(t.slot, item);
+      updated++;
+    }
+    return updated;
   }
 
   /**
@@ -291,6 +364,7 @@ export class BakedMenuManager {
   close(player: Player): void {
     this.armedUntil.delete(player.name);
     this.lastTakenMarker.delete(player.name);
+    this.cachedCanvasSlots.delete(player.name);
     this.removeMenuEntity(player.name);
     const st = this.playerStates.get(player.name);
     if (st) this.opts.onClose?.(player, st);
@@ -301,6 +375,7 @@ export class BakedMenuManager {
     this.armedUntil.delete(playerName);
     this.lastHeld.delete(playerName);
     this.lastTakenMarker.delete(playerName);
+    this.cachedCanvasSlots.delete(playerName);
     this.formTokens.set(playerName, (this.formTokens.get(playerName) ?? 0) + 1);
     this.removeMenuEntity(playerName);
   }
@@ -380,6 +455,7 @@ export class BakedMenuManager {
     this.lastHeld.clear();
     this.lastTakenMarker.clear();
     this.formTokens.clear();
+    this.cachedCanvasSlots.clear();
   }
 
   private isHoldingTrigger(player: Player): boolean {
@@ -404,27 +480,99 @@ export class BakedMenuManager {
     }
   }
 
+  private loreEquals(existing: ItemStack, nextLore: readonly string[] | undefined): boolean {
+    const wantedLen = nextLore?.length ?? 0;
+    let curLore: string[] = [];
+    try {
+      const fn = (existing as { getLore?: () => string[] }).getLore;
+      if (typeof fn === 'function') curLore = fn.call(existing) ?? [];
+      else return wantedLen === 0;
+    } catch {
+      return false;
+    }
+    if (curLore.length !== wantedLen) return false;
+    for (let i = 0; i < wantedLen; i++) {
+      if (curLore[i] !== nextLore![i]) return false;
+    }
+    return true;
+  }
+
+  private applySlotItem(c: InvContainer, slot: number, nameTag: string, lore?: readonly string[]): boolean {
+    const existing = c.getItem(slot);
+    if (existing?.typeId === MENU_MARKER_ITEM && existing.nameTag === nameTag && this.loreEquals(existing, lore)) {
+      return false;
+    }
+    const item = new ItemStack(MENU_MARKER_ITEM, 1);
+    item.nameTag = nameTag;
+    if (lore && lore.length > 0) {
+      item.setLore([...lore]);
+    }
+    c.setItem(slot, item);
+    return true;
+  }
+
   private syncContainer(entity: Entity, state: BakedMenuState, player: Player): void {
     const c = invOf(entity);
     if (!c) return;
     const dynValues = this.opts.resolveDynamicValues ? this.opts.resolveDynamicValues(player, state) : {};
     const barValues = this.opts.resolveBarValues ? this.opts.resolveBarValues(player, state) : {};
-    const plan = buildInvSlotPlan(this.manifest, state, dynValues, barValues);
-    const wanted = new Map<number, string>();
-    for (const s of plan) wanted.set(s.slot, s.nameTag);
+    const canvasFrames = this.opts.resolveCanvasFrames ? this.opts.resolveCanvasFrames(player, state) : {};
+    const plan = buildInvSlotPlan(this.manifest, state, dynValues, barValues, canvasFrames);
 
+    const wanted = new Map<number, InvSlotSpec>();
+    for (const s of plan) wanted.set(s.slot, s);
+
+    if (!this.opts.resolveCanvasFrames) {
+      const cached = this.cachedCanvasSlots.get(player.name);
+      const cur = getBakedState(this.manifest, state);
+      if (cached && cur.canvasSlots?.length) {
+        const activeCanvasSlotNums = new Set(cur.canvasSlots.map((cs) => cs.slot));
+        for (const [slotNum, tile] of cached) {
+          if (activeCanvasSlotNums.has(slotNum)) {
+            wanted.set(slotNum, { slot: slotNum, nameTag: tile.nameTag, ...(tile.lore ? { lore: tile.lore } : {}) });
+          }
+        }
+      }
+    }
+
+    const maxSlots = Math.min(this.manifest.containerSize ?? 27, c.size);
     if (c.getItem(0) !== undefined) c.setItem(0, undefined);
-    for (let slot = 1; slot < Math.min(27, c.size); slot++) {
-      const tag = wanted.get(slot);
-      if (!tag) {
+    for (let slot = 1; slot < maxSlots; slot++) {
+      const spec = wanted.get(slot);
+      if (!spec) {
         if (c.getItem(slot) !== undefined) c.setItem(slot, undefined);
         continue;
       }
-      const existing = c.getItem(slot);
-      if (existing?.typeId === MENU_MARKER_ITEM && existing.nameTag === tag) continue;
-      const item = new ItemStack(MENU_MARKER_ITEM, 1);
-      item.nameTag = tag;
-      c.setItem(slot, item);
+      this.applySlotItem(c, slot, spec.nameTag, spec.lore);
+    }
+  }
+
+  private syncDynamicSlotsOnly(entity: Entity, state: BakedMenuState, player: Player): void {
+    const c = invOf(entity);
+    if (!c) return;
+    const cur = getBakedState(this.manifest, state);
+    const maxSlots = Math.min(this.manifest.containerSize ?? 27, c.size);
+
+    if (cur.dynSlots?.length) {
+      const dynValues = this.opts.resolveDynamicValues ? this.opts.resolveDynamicValues(player, state) : {};
+      for (const ds of cur.dynSlots) {
+        if (ds.slot < 1 || ds.slot >= maxSlots) continue;
+        const raw = dynValues[ds.dynId] ?? '';
+        const safe = raw.length > 240 ? raw.slice(0, 240) : raw;
+        this.applySlotItem(c, ds.slot, `${ds.maskTag}§r${safe}`);
+      }
+    }
+
+    if (cur.barSlots?.length) {
+      const barValues = this.opts.resolveBarValues ? this.opts.resolveBarValues(player, state) : {};
+      for (const bs of cur.barSlots) {
+        if (bs.slot < 1 || bs.slot >= maxSlots) continue;
+        const pctVal = barValues[bs.barId] ?? 0;
+        const clamped = Number.isFinite(pctVal) ? Math.max(0, Math.min(100, pctVal)) : 0;
+        const step = clamped <= 0 ? 0 : Math.max(1, Math.min(20, Math.round(clamped / 5)));
+        const prefix = bs.barTag || '§b§';
+        this.applySlotItem(c, bs.slot, `${prefix}${String(step).padStart(2, '0')}`);
+      }
     }
   }
 
@@ -485,6 +633,7 @@ export class BakedMenuManager {
     const pos = this.desiredMenuSpot(player);
     if (!e || !e.isValid) {
       try {
+        this.cachedCanvasSlots.delete(player.name);
         e = player.dimension.spawnEntity(this.entityId as Parameters<typeof player.dimension.spawnEntity>[0], pos);
         e.nameTag = this.manifest.invTitleTag;
         try {
@@ -544,39 +693,69 @@ export class BakedMenuManager {
       return;
     }
 
-    for (let j = 0; j < cur.buttons.length && 2 + j < 27; j++) {
+    const maxSlots = Math.min(this.manifest.containerSize ?? 27, c.size);
+    const triggered: number[] = [];
+    for (let j = 0; j < cur.buttons.length && 2 + j < maxSlots; j++) {
       const slot = 2 + j;
       const item = c.getItem(slot);
       const expected = `${cur.buttons[j].hitTag}${cur.buttons[j].label}`;
       if (item?.typeId === MENU_MARKER_ITEM && item.nameTag === expected) continue;
+      triggered.push(j);
+    }
 
+    if (triggered.length > 0) {
       const taken = this.lastTakenMarker.get(player.name);
       this.lastTakenMarker.delete(player.name);
-      if (taken && now - taken.tick <= 2 && taken.tag !== expected) {
-        this.sweepMarkerItems(player);
-        this.syncContainer(menu, state, player);
-        return;
+      if (triggered.length === 1) {
+        const j0 = triggered[0];
+        const expected0 = `${cur.buttons[j0].hitTag}${cur.buttons[j0].label}`;
+        if (taken && now - taken.tick <= 2 && taken.tag !== expected0) {
+          this.sweepMarkerItems(player);
+          this.syncContainer(menu, state, player);
+          return;
+        }
       }
 
       this.sweepMarkerItems(player);
-      const btn = cur.buttons[j];
-      if (btn.special === 'close') {
-        this.close(player);
-        return;
+      for (const j of triggered) {
+        if (cur.buttons[j].special === 'close') {
+          this.close(player);
+          return;
+        }
       }
 
       if (armed) this.armedUntil.set(player.name, now + this.armTicks);
-      applyBakedButton(this.manifest, state, btn);
-      this.opts.onButtonClick?.(player, btn, state);
-      if (!player.isValid) return;
+      const prevKey = state.bakedKey;
+      for (const j of triggered) {
+        const btn = cur.buttons[j];
+        applyBakedButton(this.manifest, state, btn);
+        this.opts.onButtonClick?.(player, btn, state);
+        if (!player.isValid) return;
+      }
 
       const still = this.menuEntities.get(player.name);
-      if (still?.isValid) this.syncContainer(still, state, player);
+      if (!still?.isValid) return;
+      if (state.bakedKey !== prevKey) {
+        this.syncContainer(still, state, player);
+      } else {
+        const sc = invOf(still);
+        if (sc) {
+          for (const j of triggered) {
+            const btn = cur.buttons[j];
+            this.applySlotItem(sc, 2 + j, `${btn.hitTag}${btn.label}`);
+          }
+        }
+        this.syncDynamicSlotsOnly(still, state, player);
+      }
       return;
     }
 
-    if ((cur.dynSlots?.length || cur.barSlots?.length) && now % this.dynRefreshTicks === 0) {
-      this.syncContainer(menu, state, player);
+    if (now % this.dynRefreshTicks === 0) {
+      if (this.opts.resolveCanvasFrames && cur.canvasSlots?.length) {
+        this.syncContainer(menu, state, player);
+      } else if (cur.dynSlots?.length || cur.barSlots?.length) {
+        this.syncDynamicSlotsOnly(menu, state, player);
+      }
     }
   }
 

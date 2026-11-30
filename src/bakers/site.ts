@@ -13,15 +13,29 @@ import type {
   BakedBarSlot,
   BakedBarSpec,
   BakedButton,
+  BakedCanvasSlot,
+  BakedCanvasSpec,
+  BakedCanvasTile,
   BakedDynSlot,
   BakedMotionSpec,
   BakedSiteManifest,
   BakedState,
   BarDirection,
+  CanvasPacking,
+  CanvasPaletteId,
   ResolvedBakedUiConfig,
   SiteBakeResult,
 } from '../types.js';
 import { findBrowser, launchCdp } from '../core/browser.js';
+import {
+  buildCanvasSlotControls,
+  buildCanvasSubframeTemplates,
+  compileCanvasSubframeAnimations,
+  computeCanvasTileLayout,
+  resolveCanvasPacking,
+  resolveCanvasPalette,
+  writeCanvasGlyphSheets,
+} from '../core/canvas.js';
 import { writeMenuEntityFiles } from '../core/entity.js';
 import {
   buildMeasureMotionsSnippet,
@@ -48,6 +62,7 @@ interface RawHit {
   hitId: string;
   label: string;
   special: string | null;
+  keyBind: string | null;
   hitFx: boolean;
   hitFxKey: string | null;
   sound: string | null;
@@ -88,6 +103,29 @@ interface RawBar {
   barKey: string;
   direction: BarDirection;
   domIndex: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+interface RawCanvas {
+  canvasId: string;
+  width: number;
+  height: number;
+  palette: CanvasPaletteId;
+  packing: CanvasPacking;
+  glyphPage: number;
+  cellPx: number;
+  fontType: 'default' | 'smooth';
+  fontScale: number | null;
+  linePadding: number;
+  gapFill: boolean;
+  useLore: boolean;
+  loreOnly: boolean;
+  subframes: 1 | 2 | 3;
+  maxGlyphsPerLine: number | undefined;
+  maxLinesPerSlot: number | undefined;
   x: number;
   y: number;
   w: number;
@@ -269,9 +307,18 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
   fs.mkdirSync(uiOutDir, { recursive: true });
   fs.mkdirSync(path.dirname(site.manifestOut), { recursive: true });
 
+  const fontDir = path.join(rpDir, 'font');
+  if (fs.existsSync(fontDir)) {
+    for (const f of fs.readdirSync(fontDir)) {
+      if (/^glyph_[0-9A-F]{2}\.png$/i.test(f)) {
+        fs.rmSync(path.join(fontDir, f), { force: true });
+      }
+    }
+  }
+
   writeUtilityTextures(texOutDir, site.theme, site.backdropColor);
   if (site.emitEntity) {
-    writeMenuEntityFiles(bpDir, rpDir, entityId);
+    writeMenuEntityFiles(bpDir, rpDir, entityId, site.containerSize);
   }
 
   const cdp = await launchCdp(browserExe, userDataDir);
@@ -307,7 +354,9 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
     const motionPlacements = new Map<string, MotionPlacementEntry>();
     const dynRegistry = new Map<string, DynRegistryEntry>();
     const barRegistry = new Map<string, BarRegistryEntry>();
-    let nextWidgetSlot = 26;
+    const canvasRegistry = new Map<string, BakedCanvasSpec>();
+    let nextWidgetSlot = site.containerSize - 1;
+    let nextCanvasTagIdx = 0;
 
     const registerBox = (
       x: number,
@@ -374,6 +423,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
         motions: RawMotionElement[];
         dyns: RawDyn[];
         bars: RawBar[];
+        canvases: RawCanvas[];
       }>(`
         (async () => {
           window.__BAKE__.setStateKey(${JSON.stringify(stateKey)});
@@ -394,6 +444,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
               hitId,
               label: (el.getAttribute('data-label') || el.innerText || el.getAttribute('aria-label') || hitId || '').replace(/\\s+/g, ' ').trim().slice(0, 40),
               special: el.getAttribute('data-special') || null,
+              keyBind: el.getAttribute('data-key') || null,
               hitFx,
               hitFxKey: hitFx ? rawFxKey.replace(/[^a-z0-9_]/gi, '_') : null,
               sound,
@@ -462,16 +513,66 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
               h: Math.round(r.height),
             };
           }).filter(b => b.barId && b.w > 4 && b.h > 4);
-          return { meta, hits, anims, motions, dyns, bars };
+          const canvases = [...document.querySelectorAll('[data-canvas]')].map(el => {
+            const r = el.getBoundingClientRect();
+            const canvasId = (el.getAttribute('data-canvas') || 'canvas').replace(/[^a-z0-9_]/gi, '_');
+            const width = Math.max(4, Math.min(320, parseInt(el.getAttribute('data-canvas-width') || '80', 10) || 80));
+            const height = Math.max(4, Math.min(200, parseInt(el.getAttribute('data-canvas-height') || '50', 10) || 50));
+            const palette = (el.getAttribute('data-canvas-palette') || 'doom').toLowerCase();
+            const packing = (el.getAttribute('data-canvas-packing') || '1x1').toLowerCase();
+            const rawPage = el.getAttribute('data-canvas-glyph-page') || '0xE5';
+            const glyphPage = rawPage.toLowerCase().startsWith('0x') ? parseInt(rawPage, 16) : (parseInt(rawPage, 16) || parseInt(rawPage, 10) || 0xE5);
+            const cellPxRaw = parseInt(el.getAttribute('data-canvas-cell-px') || '16', 10) || 16;
+            const cellPx = Math.max(4, Math.min(32, cellPxRaw % 2 === 0 ? cellPxRaw : cellPxRaw + 1));
+            const rawFontType = (el.getAttribute('data-canvas-font-type') || 'default').toLowerCase();
+            const fontType = rawFontType === 'smooth' ? 'smooth' : 'default';
+            const scaleAttr = el.getAttribute('data-canvas-scale');
+            const fontScale = scaleAttr !== null && scaleAttr !== '' && !Number.isNaN(Number(scaleAttr)) ? Number(scaleAttr) : null;
+            const lpAttr = el.getAttribute('data-canvas-line-padding');
+            const linePadding = lpAttr !== null && lpAttr !== '' && !Number.isNaN(Number(lpAttr)) ? Number(lpAttr) : -1;
+            const gapAttr = el.getAttribute('data-canvas-gap-fill');
+            const gapFill = gapAttr !== null ? (gapAttr !== '0' && gapAttr !== 'false') : (packing === '1x1');
+            const loreAttr = el.getAttribute('data-canvas-use-lore');
+            const useLore = loreAttr !== null ? (loreAttr !== '0' && loreAttr !== 'false') : true;
+            const loreOnlyAttr = el.getAttribute('data-canvas-lore-only');
+            const loreOnly = loreOnlyAttr !== null && loreOnlyAttr !== '0' && loreOnlyAttr !== 'false';
+            const subRaw = parseInt(el.getAttribute('data-canvas-subframes') || '1', 10);
+            const subframes = subRaw === 2 || subRaw === 3 ? subRaw : 1;
+            const maxColsAttr = el.getAttribute('data-canvas-max-cols');
+            const maxLinesAttr = el.getAttribute('data-canvas-max-lines');
+            return {
+              canvasId,
+              width,
+              height,
+              palette,
+              packing,
+              glyphPage: Number.isFinite(glyphPage) ? glyphPage : 0xE5,
+              cellPx,
+              fontType,
+              fontScale,
+              linePadding,
+              gapFill,
+              useLore,
+              loreOnly,
+              subframes,
+              maxGlyphsPerLine: maxColsAttr ? (parseInt(maxColsAttr, 10) || undefined) : undefined,
+              maxLinesPerSlot: maxLinesAttr ? (parseInt(maxLinesAttr, 10) || undefined) : undefined,
+              x: Math.max(0, Math.round(r.left)),
+              y: Math.max(0, Math.round(r.top)),
+              w: Math.round(r.width),
+              h: Math.round(r.height),
+            };
+          }).filter(c => c.canvasId && c.w > 8 && c.h > 8);
+          return { meta, hits, anims, motions, dyns, bars, canvases };
         })()
       `);
 
-      // Hide [data-motion] & [data-bar] elements during static background capture so no ghost remains
-      const hasHiddenStatic = info.motions.length > 0 || info.bars.length > 0;
+      // Hide [data-motion], [data-bar] & [data-canvas] elements during static background capture so no ghost remains
+      const hasHiddenStatic = info.motions.length > 0 || info.bars.length > 0 || info.canvases.length > 0;
       if (hasHiddenStatic) {
         await cdp.evalJs(`
           (async () => {
-            for (const el of document.querySelectorAll('[data-motion],[data-bar]')) {
+            for (const el of document.querySelectorAll('[data-motion],[data-bar],[data-canvas]')) {
               el.setAttribute('data-bui-prev-vis', el.style.visibility || '');
               el.style.visibility = 'hidden';
             }
@@ -483,7 +584,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
       if (hasHiddenStatic) {
         await cdp.evalJs(`
           (() => {
-            for (const el of document.querySelectorAll('[data-motion],[data-bar]')) {
+            for (const el of document.querySelectorAll('[data-motion],[data-bar],[data-canvas]')) {
               el.style.visibility = el.getAttribute('data-bui-prev-vis') || '';
               el.removeAttribute('data-bui-prev-vis');
             }
@@ -621,7 +722,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
         if (!reg) {
           const slot = nextWidgetSlot--;
           if (slot < 2) {
-            throw new Error(`Too many unique [data-dyn] + [data-bar] positions (exceeds 25 available chest slots)`);
+            throw new Error(`Too many unique [data-dyn], [data-bar], and [data-canvas] positions (exceeds ${site.containerSize - 2} available chest slots)`);
           }
           reg = {
             slot,
@@ -676,7 +777,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
         if (!reg) {
           const slot = nextWidgetSlot--;
           if (slot < 2) {
-            throw new Error(`Too many unique [data-dyn] + [data-bar] positions (exceeds 25 available chest slots)`);
+            throw new Error(`Too many unique [data-dyn], [data-bar], and [data-canvas] positions (exceeds ${site.containerSize - 2} available chest slots)`);
           }
           const uniqueTexKey = `${b.barKey}_${barRegistry.size}`;
           const texRel = `${texRelBase}/bar_${uniqueTexKey}`;
@@ -711,6 +812,170 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
           barTag: reg.barTag,
           direction: reg.direction,
         });
+      }
+
+      const canvasSlots: BakedCanvasSlot[] = [];
+      for (const c of info.canvases ?? []) {
+        const xPct = pct(c.x, viewW);
+        const yPct = pct(c.y, viewH);
+        const wPct = pct(c.w, viewW);
+        const hPct = pct(c.h, viewH);
+        const pal = resolveCanvasPalette(c.palette);
+        const packing = resolveCanvasPacking(c.packing);
+        let reg = canvasRegistry.get(c.canvasId);
+        if (!reg) {
+          const pxW = packing === '2x1' ? 2 : 1;
+          const pxH = packing === '1x2' ? 2 : 1;
+          const gCols = Math.ceil(c.width / pxW);
+          const gRows = Math.ceil(c.height / pxH);
+          const scaleW = ((c.w / viewW) * 480) / (gCols * 9.0);
+          const scaleH = ((c.h / viewH) * 270) / (gRows * Math.max(4, 9 + c.linePadding));
+          const fontScale = c.fontScale ?? Math.max(0.2, Math.min(4.0, round2(Math.min(scaleW, scaleH))));
+
+          const layout = computeCanvasTileLayout({
+            width: c.width,
+            height: c.height,
+            packing,
+            useLore: c.useLore,
+            loreOnly: c.loreOnly,
+            subframes: c.subframes,
+            maxGlyphsPerLine: c.maxGlyphsPerLine,
+            maxLinesPerSlot: c.maxLinesPerSlot,
+            allocateSlot: () => {
+              const slot = nextWidgetSlot--;
+              if (slot < 2) {
+                throw new Error(
+                  `Too many widget slots requested by [data-canvas="${c.canvasId}"] (exceeds ${site.containerSize - 2} available chest slots)`,
+                );
+              }
+              return slot;
+            },
+            allocateTagIndex: () => {
+              const idx = nextCanvasTagIdx++;
+              if (idx >= 100) {
+                throw new Error(`Exceeded maximum unique canvas tile count (100: §c§00..§c§99).`);
+              }
+              return idx;
+            },
+          });
+
+          const annotateTile = (t: BakedCanvasTile): BakedCanvasTile => ({
+            ...t,
+            xPct: pct(c.x + (t.x / gCols) * c.w, viewW),
+            yPct: pct(c.y + (t.y / gRows) * c.h, viewH),
+            wPct: pct((t.cols / gCols) * c.w, viewW),
+            hPct: pct((t.rows / gRows) * c.h, viewH),
+            offsetXGui: round2(t.x * 9 * fontScale),
+            offsetYGui: round2(t.y * (10 + c.linePadding) * fontScale),
+          });
+          const positionedTiles = layout.tiles.map(annotateTile);
+          const positionedBankTiles = layout.bankTiles
+            ? ([
+                layout.bankTiles[0].map((grid) => grid.map(annotateTile)),
+                layout.bankTiles[1].map((grid) => grid.map(annotateTile)),
+              ] as const)
+            : undefined;
+          const positionedHoldTiles = layout.holdTiles ? layout.holdTiles.map(annotateTile) : undefined;
+
+          const glyphPages = writeCanvasGlyphSheets(rpDir, {
+            palette: pal.palette,
+            paletteRgb: pal.rgb,
+            packing,
+            glyphPage: c.glyphPage,
+            cellPx: c.cellPx,
+          });
+
+          for (const existing of canvasRegistry.values()) {
+            const overlap = existing.glyphPages.some((p) => glyphPages.includes(p));
+            if (overlap && (existing.palette !== pal.palette || existing.packing !== packing || existing.cellPx !== c.cellPx)) {
+              throw new Error(
+                `Canvas '${c.canvasId}' glyph pages (${glyphPages.join(', ')}) conflict with '${existing.canvasId}'. Use distinct data-canvas-glyph-page values.`,
+              );
+            }
+          }
+
+          reg = {
+            canvasId: c.canvasId,
+            width: c.width,
+            height: c.height,
+            palette: pal.palette,
+            paletteRgb: pal.rgb,
+            packing,
+            glyphPage: c.glyphPage,
+            glyphPages,
+            cellPx: c.cellPx,
+            fontType: c.fontType,
+            fontScale,
+            linePadding: c.linePadding,
+            gapFill: c.gapFill,
+            useLore: c.useLore,
+            ...(c.loreOnly ? { loreOnly: true } : {}),
+            ...(c.subframes > 1 ? { subframes: c.subframes } : {}),
+            ...(layout.bankCtrlSlot !== undefined ? { bankCtrlSlot: layout.bankCtrlSlot } : {}),
+            ...(layout.bankTags ? { bankTags: layout.bankTags } : {}),
+            ...(positionedBankTiles ? { bankTiles: positionedBankTiles } : {}),
+            ...(positionedHoldTiles ? { holdTiles: positionedHoldTiles } : {}),
+            maxGlyphsPerLine: layout.maxGlyphsPerLine,
+            maxLinesPerSlot: layout.maxLinesPerSlot,
+            tileCols: layout.tileCols,
+            tileRows: layout.tileRows,
+            xPct,
+            yPct,
+            wPct,
+            hPct,
+            tiles: positionedTiles,
+            states: [],
+          };
+          canvasRegistry.set(c.canvasId, reg);
+        }
+        if (!reg.states.includes(stateKey)) {
+          (reg.states as string[]).push(stateKey);
+        }
+        if (reg.bankTiles && reg.subframes && reg.subframes > 1) {
+          for (const bank of reg.bankTiles) {
+            for (const grid of bank) {
+              for (const tile of grid) {
+                canvasSlots.push({
+                  slot: tile.slot,
+                  canvasId: reg.canvasId,
+                  tileCol: tile.tileCol,
+                  tileRow: tile.tileRow,
+                  tag: tile.tag,
+                });
+              }
+            }
+          }
+          if (reg.holdTiles) {
+            for (const tile of reg.holdTiles) {
+              canvasSlots.push({
+                slot: tile.slot,
+                canvasId: reg.canvasId,
+                tileCol: tile.tileCol,
+                tileRow: tile.tileRow,
+                tag: tile.tag,
+              });
+            }
+          }
+          if (reg.bankCtrlSlot !== undefined && reg.bankTags) {
+            canvasSlots.push({
+              slot: reg.bankCtrlSlot,
+              canvasId: reg.canvasId,
+              tileCol: 0,
+              tileRow: 0,
+              tag: reg.bankTags[0],
+            });
+          }
+        } else {
+          for (const tile of reg.tiles) {
+            canvasSlots.push({
+              slot: tile.slot,
+              canvasId: reg.canvasId,
+              tileCol: tile.tileCol,
+              tileRow: tile.tileRow,
+              tag: tile.tag,
+            });
+          }
+        }
       }
 
       const buttons: BakedButton[] = [];
@@ -787,6 +1052,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
           hPct: box.hPct,
           nextState,
           special: h.special,
+          ...(h.keyBind ? { keyBind: h.keyBind } : {}),
           ...(fxEntry ? { hitFxHover: fxEntry.hoverTexPng, hitFxPress: fxEntry.pressTexPng } : {}),
           ...(h.sound ? { sound: h.sound } : {}),
           ...(h.soundPitch !== null ? { soundPitch: h.soundPitch } : {}),
@@ -805,6 +1071,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
         buttons,
         dynSlots,
         barSlots,
+        ...(canvasSlots.length > 0 ? { canvasSlots } : {}),
         stateAnims,
         stateMotions,
       });
@@ -1224,8 +1491,33 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
     };
 
     const dynSlotList = [...dynRegistry.values()].sort((a, b) => a.slot - b.slot);
-    const allWidgetSlots = [...dynSlotList.map((d) => d.slot), ...barSlotList.map((b) => b.slot)];
-    const minWidgetSlot = allWidgetSlots.length > 0 ? Math.min(...allWidgetSlots) : 27;
+    const canvasList = [...canvasRegistry.values()];
+    const canvasSlotNums = canvasList.flatMap((c) => {
+      if (c.bankTiles && c.subframes && c.subframes > 1) {
+        const nums: number[] = [];
+        for (const bank of c.bankTiles) {
+          for (const grid of bank) {
+            for (const t of grid) nums.push(t.slot);
+          }
+        }
+        if (c.holdTiles) {
+          for (const t of c.holdTiles) nums.push(t.slot);
+        }
+        if (c.bankCtrlSlot !== undefined) nums.push(c.bankCtrlSlot);
+        return nums;
+      }
+      return c.tiles.map((t) => t.slot);
+    });
+    const canvasSubAnims: Record<string, unknown> = {};
+    const canvasSubTemplates: Record<string, unknown> = {};
+    for (const cv of canvasList) {
+      if (cv.subframes === 2 || cv.subframes === 3) {
+        Object.assign(canvasSubAnims, compileCanvasSubframeAnimations(ns, cv.subframes));
+        Object.assign(canvasSubTemplates, buildCanvasSubframeTemplates(ns, cv, aspectPctX, texRelBase, 'container_items'));
+      }
+    }
+    const allWidgetSlots = [...dynSlotList.map((d) => d.slot), ...barSlotList.map((b) => b.slot), ...canvasSlotNums];
+    const minWidgetSlot = allWidgetSlots.length > 0 ? Math.min(...allWidgetSlots) : site.containerSize;
 
     interface InvSlotButton {
       slotIdx: number;
@@ -1235,6 +1527,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
       wPct: string;
       hPct: string;
       isExit: boolean;
+      keyBind?: string;
       hoverTex?: string;
       pressTex?: string;
       sound?: string;
@@ -1256,7 +1549,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
           );
         }
         const isExit = b.special === 'close';
-        const key = `${slotIdx}_${b.hitTag}_${isExit ? 1 : 0}`;
+        const key = `${slotIdx}_${b.hitTag}_${isExit ? 1 : 0}_${b.keyBind ?? ''}`;
         if (!invSlotMap.has(key)) {
           const box = boxByTag.get(b.hitTag);
           invSlotMap.set(key, {
@@ -1267,6 +1560,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
             wPct: b.wPct,
             hPct: b.hPct,
             isExit,
+            ...(b.keyBind ? { keyBind: b.keyBind } : {}),
             hoverTex: box?.hoverTex,
             pressTex: box?.pressTex,
             sound: box?.sound,
@@ -1277,6 +1571,31 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
       });
     }
 
+    const anyGlobalMenuOk = [...invSlotMap.values()].some((h) => h.keyBind === 'button.menu_ok' && !h.isExit);
+    const keyTemplateMap = new Map<string, string>();
+    const keyTemplates: Record<string, unknown> = {};
+    for (const h of invSlotMap.values()) {
+      if (!h.keyBind || h.isExit || keyTemplateMap.has(h.keyBind)) continue;
+      const tplName = `inv_keybtn_${h.keyBind.replace(/[^a-z0-9_]/gi, '_')}`;
+      keyTemplateMap.set(h.keyBind, tplName);
+      keyTemplates[`${tplName}@${ns}.inv_hitbox_btn`] = {
+        button_mappings: [
+          {
+            from_button_id: 'button.menu_select',
+            to_button_id: 'button.container_auto_place',
+            mapping_type: 'pressed',
+            consume_event: false,
+          },
+          {
+            from_button_id: h.keyBind,
+            to_button_id: 'button.container_auto_place',
+            mapping_type: 'global',
+            consume_event: true,
+          },
+        ],
+      };
+    }
+
     const slotGroups = new Map<number, InvSlotButton[]>();
     for (const h of invSlotMap.values()) {
       const list = slotGroups.get(h.slotIdx) ?? [];
@@ -1284,11 +1603,15 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
       slotGroups.set(h.slotIdx, list);
     }
 
+    const isSingleState = statesArr.length === 1;
+
     const uiJson: Record<string, unknown> = {
       namespace: ns,
       ...flipBooks,
       ...motionAnims,
       ...enterTemplates,
+      ...canvasSubAnims,
+      ...canvasSubTemplates,
 
       empty_cell: { type: 'panel', size: [18, 18] },
 
@@ -1317,7 +1640,9 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
         ],
         button_mappings: [
           { from_button_id: 'button.menu_select', to_button_id: 'button.container_auto_place', mapping_type: 'pressed', consume_event: false },
-          { from_button_id: 'button.menu_ok', to_button_id: 'button.container_auto_place', mapping_type: 'focused', consume_event: false },
+          ...(anyGlobalMenuOk
+            ? []
+            : [{ from_button_id: 'button.menu_ok', to_button_id: 'button.container_auto_place', mapping_type: 'focused', consume_event: false }]),
         ],
         bindings: [
           { binding_type: 'collection_details', binding_collection_name: 'container_items' },
@@ -1341,6 +1666,8 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
           { from_button_id: 'button.menu_ok', to_button_id: 'button.menu_exit', mapping_type: 'focused' },
         ],
       },
+
+      ...keyTemplates,
 
       inv_window: {
         type: 'panel',
@@ -1390,17 +1717,21 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
                               },
                             ],
                             controls: [
-                              {
-                                bg: {
-                                  type: 'image',
-                                  texture: s.texture,
-                                  keep_ratio: false,
-                                  size: ['100%', '100%'],
-                                  anchor_from: 'top_left',
-                                  anchor_to: 'top_left',
-                                  layer: 3,
-                                },
-                              },
+                              ...(isSingleState
+                                ? []
+                                : [
+                                    {
+                                      bg: {
+                                        type: 'image',
+                                        texture: s.texture,
+                                        keep_ratio: false,
+                                        size: ['100%', '100%'],
+                                        anchor_from: 'top_left',
+                                        anchor_to: 'top_left',
+                                        layer: 3,
+                                      },
+                                    },
+                                  ]),
                               ...makeStateAnims(s.stateAnims),
                               ...makeStateMotions(loopMotions),
                             ],
@@ -1467,18 +1798,23 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
                             size: ['100%', aspectPctX],
                             anchor_from: 'top_left',
                             anchor_to: 'top_left',
-                            controls: list.map((h, i) => ({
-                              [`ih_${String(i).padStart(2, '0')}@${ns}.${h.isExit ? 'inv_exit_btn' : 'inv_hitbox_btn'}`]: {
-                                $htag: h.hitTag,
-                                $hoff: [h.xPct, h.yPct],
-                                $hsize: [h.wPct, h.hPct],
-                                ...(h.hoverTex ? { $hover_tex: h.hoverTex } : {}),
-                                ...(h.pressTex ? { $press_tex: h.pressTex } : {}),
-                                ...(h.sound ? { $btn_sound: h.sound } : {}),
-                                ...(h.soundPitch !== undefined ? { $btn_pitch: h.soundPitch } : {}),
-                                ...(h.soundVolume !== undefined ? { $btn_volume: h.soundVolume } : {}),
-                              },
-                            })),
+                            controls: list.map((h, i) => {
+                              const tpl = h.isExit
+                                ? 'inv_exit_btn'
+                                : (h.keyBind ? keyTemplateMap.get(h.keyBind)! : 'inv_hitbox_btn');
+                              return {
+                                [`ih_${String(i).padStart(2, '0')}@${ns}.${tpl}`]: {
+                                  $htag: h.hitTag,
+                                  $hoff: [h.xPct, h.yPct],
+                                  $hsize: [h.wPct, h.hPct],
+                                  ...(h.hoverTex ? { $hover_tex: h.hoverTex } : {}),
+                                  ...(h.pressTex ? { $press_tex: h.pressTex } : {}),
+                                  ...(h.sound ? { $btn_sound: h.sound } : {}),
+                                  ...(h.soundPitch !== undefined ? { $btn_pitch: h.soundPitch } : {}),
+                                  ...(h.soundVolume !== undefined ? { $btn_volume: h.soundVolume } : {}),
+                                },
+                              };
+                            }),
                           },
                         },
                       ],
@@ -1583,6 +1919,37 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
               ],
             },
           },
+          ...(isSingleState
+            ? [
+                {
+                  static_bg: {
+                    type: 'image',
+                    texture: statesArr[0].texture,
+                    keep_ratio: false,
+                    size: ['100%', '100%'],
+                    anchor_from: 'top_left',
+                    anchor_to: 'top_left',
+                    layer: 1,
+                  },
+                },
+              ]
+            : []),
+          ...(canvasList.length > 0
+            ? [
+                {
+                  canvas_stack: {
+                    type: 'stack_panel',
+                    orientation: 'vertical',
+                    anchor_from: 'top_left',
+                    anchor_to: 'top_left',
+                    size: ['100%', '100%'],
+                    clips_children: false,
+                    collection_name: 'container_items',
+                    controls: canvasList.flatMap((cv) => buildCanvasSlotControls(ns, cv, aspectPctX, 'container_items')),
+                  },
+                },
+              ]
+            : []),
         ],
       },
 
@@ -1623,10 +1990,10 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
                       {
                         sync_grid: {
                           type: 'grid',
-                          size: [162, 54],
+                          size: site.containerSize > 27 ? [162, 108] : [162, 54],
                           layer: 1,
                           grid_rescaling_type: 'horizontal',
-                          maximum_grid_items: 27,
+                          maximum_grid_items: site.containerSize,
                           collection_name: 'container_items',
                           grid_item_template: `${ns}.empty_cell`,
                         },
@@ -1831,7 +2198,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
       ],
     };
 
-    const chestScreenJson = {
+    const chestScreenJson: Record<string, unknown> = {
       namespace: 'chest',
       small_chest_panel: {
         modifications: [
@@ -1844,6 +2211,21 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
       },
       'small_chest_panel/root_panel': { modifications: [hideVanillaMod] },
       'small_chest_panel/container_gamepad_helpers': { modifications: [hideVanillaMod] },
+      ...(site.containerSize > 27
+        ? {
+            large_chest_panel: {
+              modifications: [
+                {
+                  array_name: 'controls',
+                  operation: 'insert_back',
+                  value: [{ [`${ns}_overlay@${ns}.inv_overlay`]: {} }],
+                },
+              ],
+            },
+            'large_chest_panel/root_panel': { modifications: [hideVanillaMod] },
+            'large_chest_panel/container_gamepad_helpers': { modifications: [hideVanillaMod] },
+          }
+        : {}),
     };
 
     const pocketContainersJson = {
@@ -1947,10 +2329,16 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
       };
     }
 
+    const canvasesMap: Record<string, BakedCanvasSpec> = {};
+    for (const c of canvasList) {
+      canvasesMap[c.canvasId] = c;
+    }
+
     const manifest: BakedSiteManifest = {
       version: 1,
       namespace: ns,
       entityId,
+      containerSize: site.containerSize,
       routerTag: site.routerTag,
       invTitleTag: site.invTitleTag,
       viewport: [canvasW, canvasH],
@@ -1964,9 +2352,12 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
       motionCount: motionSpritesArr.length,
       dynCount: dynSlotList.length,
       barCount: barSlotList.length,
+      canvasCount: canvasList.length,
+      canvasSlotCount: canvasSlotNums.length,
       animations: animationsMap,
       motions: motionsMap,
       bars: barsMap,
+      canvases: canvasesMap,
       states: statesMap,
     };
     fs.writeFileSync(site.manifestOut, JSON.stringify(manifest, null, 2) + '\n');
@@ -1987,6 +2378,15 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
     for (const b of barSlotList) {
       totalBytes += fs.statSync(path.join(rpDir, b.texPng)).size;
     }
+    const countedGlyphPages = new Set<string>();
+    for (const cv of canvasList) {
+      for (const rel of cv.glyphPages) {
+        if (!countedGlyphPages.has(rel)) {
+          countedGlyphPages.add(rel);
+          totalBytes += fs.statSync(path.join(rpDir, rel)).size;
+        }
+      }
+    }
     for (const fx of hitFxArr) {
       totalBytes += fs.statSync(path.join(rpDir, fx.hoverTexPng)).size;
       if (!fx.samePressAsHover) {
@@ -2005,6 +2405,8 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
       motionCount: motionSpritesArr.length,
       dynCount: dynSlotList.length,
       barCount: barSlotList.length,
+      canvasCount: canvasList.length,
+      canvasSlotCount: canvasSlotNums.length,
       totalBytes,
     };
   } finally {

@@ -2,13 +2,14 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import type { BakedUiConfig, HitboxTheme, HudChannel, ResolvedBakedUiConfig } from './types.js';
+import type { BakedUiConfig, HitboxTheme, HudChannel, MenuContainerSize, ResolvedBakedUiConfig } from './types.js';
 import { DEFAULT_HUD_OFF_TAG, DEFAULT_HUD_TAG, DEFAULT_INV_TITLE_TAG, DEFAULT_ROUTER_TAG } from './core/tags.js';
 
 export const DEFAULT_CONFIG_FILENAME = 'baked-ui.config.json';
 
 const VALID_THEMES = new Set<HitboxTheme>(['gold', 'classic', 'neon', 'minimal']);
 const VALID_CHANNELS = new Set<HudChannel>(['subtitle', 'title']);
+const VALID_CONTAINER_SIZES = new Set<MenuContainerSize>([27, 54]);
 
 function resolveRel(rootDir: string, p: string): string {
   return path.isAbsolute(p) ? p : path.resolve(rootDir, p);
@@ -41,6 +42,10 @@ export function resolveConfig(raw: BakedUiConfig = {}, rootDir = process.cwd()):
   const maxStates = Math.max(1, Math.min(100, Math.round(s.maxStates ?? 64)));
   const maxSheetWidth = Math.max(256, Math.round(s.maxSheetWidth ?? 2800));
   const quantize = process.env.BAKED_UI_QUANT === '0' ? false : (s.quantize ?? true);
+  const containerSize: MenuContainerSize = s.containerSize ?? 27;
+  if (!VALID_CONTAINER_SIZES.has(containerSize)) {
+    throw new Error(`Invalid site.containerSize '${String(containerSize)}'. Expected 27 or 54.`);
+  }
 
   const h = raw.hud ?? {};
   const channel: HudChannel = h.channel ?? 'subtitle';
@@ -70,6 +75,7 @@ export function resolveConfig(raw: BakedUiConfig = {}, rootDir = process.cwd()):
       backdropColor: s.backdropColor ?? [28, 19, 10],
       quantize,
       emitEntity: s.emitEntity ?? true,
+      containerSize,
       emitActionForm: s.emitActionForm ?? true,
       routerTag: s.routerTag ?? DEFAULT_ROUTER_TAG,
       invTitleTag: s.invTitleTag ?? DEFAULT_INV_TITLE_TAG,

@@ -10,6 +10,22 @@ export { packAddon, type PackAddonOptions, type PackAddonResult } from './pack.j
 export { scaffoldProject, type InitOptions, type InitResult } from './init.js';
 export { findBrowser } from './core/browser.js';
 export { encodeTag, isBakedMarkerTag } from './core/tags.js';
+export {
+  buildCanvasSlotControls,
+  buildCanvasSubframeTemplates,
+  compileCanvasSubframeAnimations,
+  computeCanvasTileLayout,
+  DOOM16_PALETTE,
+  DOOM32_PALETTE,
+  DOOM64_PALETTE,
+  DOOM_PALETTE_256,
+  RGB16_PALETTE,
+  RGB332_PALETTE_256,
+  requiredGlyphPages,
+  resolveCanvasPacking,
+  resolveCanvasPalette,
+  writeCanvasGlyphSheets,
+} from './core/canvas.js';
 export { buildZipBuffer, collectDirZipEntries, type ZipInputEntry } from './core/zip.js';
 export {
   decodePng,

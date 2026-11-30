@@ -21,7 +21,7 @@ const MIME: Record<string, string> = {
   '.woff2': 'font/woff2',
 };
 
-function buildInspectorSnippet(texScale: number, maxSheetW: number, enableWatch: boolean): string {
+function buildInspectorSnippet(texScale: number, maxSheetW: number, enableWatch: boolean, containerSize: number): string {
   return `
 <!-- bedrock-baked-ui inspector overlay (dev preview only) -->
 <script>
@@ -121,10 +121,30 @@ function buildInspectorSnippet(texScale: number, maxSheetW: number, enableWatch:
     var hits = [].slice.call(document.querySelectorAll('[data-hit]'));
     var dyns = [].slice.call(document.querySelectorAll('[data-dyn],[data-hud-dyn]'));
     var bars = [].slice.call(document.querySelectorAll('[data-bar]'));
+    var canvases = [].slice.call(document.querySelectorAll('[data-canvas]'));
     var anims = [].slice.call(document.querySelectorAll('[data-anim]'));
     var motions = [].slice.call(document.querySelectorAll('[data-motion]'));
     syncMotionCss(motions);
-    var total = hits.length + dyns.length + bars.length;
+    var maxBudget = ${containerSize} - 2;
+    var canvasSlots = 0;
+    var canvasInfo = canvases.map(function(el) {
+      var w = Math.max(4, Math.min(320, parseInt(el.getAttribute('data-canvas-width') || '80', 10) || 80));
+      var h = Math.max(4, Math.min(200, parseInt(el.getAttribute('data-canvas-height') || '50', 10) || 50));
+      var packing = (el.getAttribute('data-canvas-packing') || '1x1').toLowerCase();
+      var gCols = Math.ceil(w / (packing === '2x1' ? 2 : 1));
+      var gRows = Math.ceil(h / (packing === '1x2' ? 2 : 1));
+      var loreAttr = el.getAttribute('data-canvas-use-lore');
+      var useLore = loreAttr !== null ? (loreAttr !== '0' && loreAttr !== 'false') : true;
+      var maxColsAttr = parseInt(el.getAttribute('data-canvas-max-cols') || '0', 10) || 0;
+      var maxLinesAttr = parseInt(el.getAttribute('data-canvas-max-lines') || '0', 10) || 0;
+      var maxCols = useLore ? Math.max(1, Math.min(80, maxColsAttr || 80)) : Math.max(1, Math.min(80, maxColsAttr || 24));
+      var fitRows = useLore ? 100 : Math.max(1, Math.floor((255 - 12 + 4) / (4 + maxCols * 3)));
+      var maxLines = useLore ? Math.max(1, Math.min(100, maxLinesAttr || 60)) : Math.max(1, Math.min(fitRows, maxLinesAttr || fitRows));
+      var tiles = Math.ceil(gCols / maxCols) * Math.ceil(gRows / maxLines);
+      canvasSlots += tiles;
+      return { el: el, id: el.getAttribute('data-canvas') || 'canvas', w: w, h: h, tiles: tiles };
+    });
+    var total = hits.length + dyns.length + bars.length + canvasSlots;
     var stateKey = window.__BAKE__ && window.__BAKE__.getStateKey ? window.__BAKE__.getStateKey() : '(no __BAKE__)';
     var warn = [];
 
@@ -161,6 +181,9 @@ function buildInspectorSnippet(texScale: number, maxSheetW: number, enableWatch:
       bars.forEach(function(el){
         drawBox(el, '#2dd4bf', 'bar:' + el.getAttribute('data-bar') + ' (' + (el.getAttribute('data-bar-dir') || 'left') + ')');
       });
+      canvasInfo.forEach(function(ci){
+        drawBox(ci.el, '#a855f7', 'canvas:' + ci.id + ' (' + ci.w + 'x' + ci.h + ', ' + ci.tiles + ' slots)');
+      });
       anims.forEach(function(el){
         var r = el.getBoundingClientRect();
         var frames = parseInt(el.getAttribute('data-frames') || '8', 10) || 8;
@@ -177,7 +200,7 @@ function buildInspectorSnippet(texScale: number, maxSheetW: number, enableWatch:
       });
     }
 
-    var budgetColor = total > 25 ? '#f87171' : (total >= 22 ? '#fbbf24' : '#4ade80');
+    var budgetColor = total > maxBudget ? '#f87171' : (total >= maxBudget - 3 ? '#fbbf24' : '#4ade80');
     bar.innerHTML =
       '<div style="display:flex;align-items:center;gap:6px;justify-content:space-between;">' +
       '<span><b>BakedUI</b> · <code>' + stateKey + '</code></span>' +
@@ -185,7 +208,7 @@ function buildInspectorSnippet(texScale: number, maxSheetW: number, enableWatch:
       '<button id="__bui_mot_toggle" style="cursor:pointer;background:' + (motionPreview ? '#10b981' : '#334155') + ';color:' + (motionPreview ? '#052e16' : '#f8fafc') + ';border:0;border-radius:4px;padding:2px 7px;font:bold 11px monospace;">' + (motionPreview ? 'Motion: ON' : 'Motion: OFF') + '</button>' +
       '<button id="__bui_toggle" style="cursor:pointer;background:' + (enabled ? '#38bdf8' : '#334155') + ';color:' + (enabled ? '#0f172a' : '#f8fafc') + ';border:0;border-radius:4px;padding:2px 7px;font:bold 11px monospace;">' + (enabled ? 'Boxes: ON' : 'Boxes: OFF') + '</button>' +
       '</div></div>' +
-      '<div style="margin-top:4px;color:' + budgetColor + ';">Slots: ' + hits.length + ' hit + ' + dyns.length + ' dyn + ' + bars.length + ' bar = <b>' + total + '/25</b> · Anims: ' + anims.length + ' · Motions: ' + motions.length + '</div>' +
+      '<div style="margin-top:4px;color:' + budgetColor + ';">Slots: ' + hits.length + ' hit + ' + dyns.length + ' dyn + ' + bars.length + ' bar' + (canvasSlots ? ' + ' + canvasSlots + ' canvas' : '') + ' = <b>' + total + '/' + maxBudget + '</b> · Anims: ' + anims.length + ' · Motions: ' + motions.length + '</div>' +
       (warn.length ? '<div style="margin-top:4px;color:#fbbf24;">! ' + warn.join(' | ') + '</div>' : '');
     var btn = document.getElementById('__bui_toggle');
     if (btn) btn.onclick = function(){ enabled = !enabled; overlay.style.display = enabled ? 'block' : 'none'; refresh(); };
@@ -302,7 +325,7 @@ export function startPreviewServer(
     const ext = path.extname(file).toLowerCase();
     if (ext === '.html') {
       let html = fs.readFileSync(file, 'utf8');
-      const snippet = buildInspectorSnippet(texScale, maxSheetW, enableWatch);
+      const snippet = buildInspectorSnippet(texScale, maxSheetW, enableWatch, config.site.containerSize);
       html = html.includes('</body>') ? html.replace('</body>', `${snippet}</body>`) : html + snippet;
       res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store' }).end(html);
       return;

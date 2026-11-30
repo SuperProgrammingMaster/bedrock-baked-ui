@@ -85,6 +85,8 @@ export async function packAddon(
         '--target=es2022',
         '--external:@minecraft/server',
         '--external:@minecraft/server-ui',
+        '--external:@minecraft/server-net',
+        '--external:@minecraft/server-admin',
         `--outfile=${jsOut}`,
       ];
       try {

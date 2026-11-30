@@ -1,0 +1,17 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "DOOM BakedUI (RP)",
+    "description": "Lightweight glyph framebuffer + JsonUI arcade cabinet resource pack",
+    "uuid": "a1b2c3d4-1111-4222-8333-000000000010",
+    "version": [1, 0, 9],
+    "min_engine_version": [1, 21, 90]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "a1b2c3d4-1111-4222-8333-000000000011",
+      "version": [1, 0, 9]
+    }
+  ]
+}

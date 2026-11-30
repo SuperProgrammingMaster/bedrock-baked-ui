@@ -3,3 +3,5 @@ dist/
 .tmp/
 *.log
 .DS_Store
+docs/virtual_container_update_plan.md
+

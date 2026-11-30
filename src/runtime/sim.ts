@@ -1,7 +1,15 @@
 // Pure TypeScript runtime helpers for bedrock-baked-ui (zero @minecraft/* and zero Node.js imports).
 // Safe to import in both Minecraft Bedrock Behavior Packs and Node.js unit tests.
 
-import type { BakedBarSlot, BakedButton, BakedDynSlot, BakedSiteManifest, BakedState } from '../types.js';
+import type {
+  BakedBarSlot,
+  BakedButton,
+  BakedCanvasTilePayload,
+  BakedDynSlot,
+  BakedSiteManifest,
+  BakedState,
+} from '../types.js';
+import { buildBlankCanvasTiles } from './canvas.js';
 
 export const MENU_MARKER_ITEM = 'minecraft:paper';
 
@@ -14,6 +22,7 @@ export interface BakedMenuState {
 export interface InvSlotSpec {
   slot: number;
   nameTag: string;
+  lore?: readonly string[];
 }
 
 export interface ActionFormSpec {
@@ -22,10 +31,10 @@ export interface ActionFormSpec {
   buttons: Array<{ text: string; action: BakedButton }>;
 }
 
-/** Checks whether an item nameTag starts with a baked-UI hidden marker (`§s§00`, `§h§00`, `§9§0`, `§b§0`). */
+/** Checks whether an item nameTag starts with a baked-UI hidden marker (`§s§00`, `§h§00`, `§9§0`, `§b§0`, `§c§00`). */
 export function isBakedMarkerTag(nameTag: string | undefined): boolean {
   if (!nameTag) return false;
-  return /^§[sh9b]§\d(§\d)?/.test(nameTag);
+  return /^§[sh9bc]§\d(§\d)?/.test(nameTag);
 }
 
 /** Resolves a route string (exact state key or substring/URL match) to a valid manifest state key. */
@@ -91,10 +100,12 @@ export function buildInvSlotPlan(
   state: BakedMenuState,
   dynValues: Record<string, string> = {},
   barValues: Record<string, number> = {},
+  canvasFrames: Record<string, readonly BakedCanvasTilePayload[]> = {},
 ): InvSlotSpec[] {
+  const maxSlots = manifest.containerSize ?? 27;
   const cur = getBakedState(manifest, state);
   const out: InvSlotSpec[] = [{ slot: 1, nameTag: cur.tag }];
-  for (let j = 0; j < cur.buttons.length && 2 + j < 27; j++) {
+  for (let j = 0; j < cur.buttons.length && 2 + j < maxSlots; j++) {
     out.push({ slot: 2 + j, nameTag: `${cur.buttons[j].hitTag}${cur.buttons[j].label}` });
   }
   if (cur.dynSlots?.length) {
@@ -109,6 +120,20 @@ export function buildInvSlotPlan(
     for (const bs of cur.barSlots) {
       const pctVal = barValues[bs.barId] ?? 0;
       out.push({ slot: bs.slot, nameTag: formatBarTag(bs, pctVal) });
+    }
+  }
+  if (cur.canvasSlots?.length && manifest.canvases) {
+    const emittedCanvas = new Set<string>();
+    for (const cs of cur.canvasSlots) {
+      if (emittedCanvas.has(cs.canvasId)) continue;
+      emittedCanvas.add(cs.canvasId);
+      const spec = manifest.canvases[cs.canvasId];
+      if (!spec) continue;
+      const custom = canvasFrames[cs.canvasId];
+      const tiles = custom && custom.length > 0 ? custom : buildBlankCanvasTiles(spec);
+      for (const t of tiles) {
+        out.push({ slot: t.slot, nameTag: t.nameTag, ...(t.lore ? { lore: t.lore } : {}) });
+      }
     }
   }
   return out;
