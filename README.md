@@ -58,7 +58,7 @@ Writing rich Minecraft Bedrock UIs directly in **JsonUI** (`ui/chest_screen.json
 
 `bedrock-baked-ui` lets you author interfaces using web standards and compiles them into Bedrock-native assets with **zero runtime npm dependencies**, **no Puppeteer/Playwright**, and **no Python/Pillow**:
 
-- **Zero-flicker Fullscreen Menus (`baked-ui bake`)**: Uses an invisible, zero-collision 27-slot container entity (`chest_screen.json` + `pocket_containers.json`) so clicking buttons updates screens and dynamic text **in-place** without closing or reopening the UI.
+- **Zero-flicker Fullscreen Menus (`baked-ui bake`)**: Supports Minecraft Bedrock Beta **`VirtualContainer`** (`world.virtualContainerManager`, zero world entities via `ui/virtual_container_screen.json` and `virtual_container_items`) as well as legacy invisible 27/54-slot container entities (`chest_screen.json` + `pocket_containers.json`), updating screens and dynamic text **in-place** without closing or reopening the UI.
 - **`ActionFormData` Fallback (`server_form.json`)**: Automatically emitted alongside Entity Inventory UI for chat commands or fallback environments.
 - **HiDPI Static Screens + Pure-JS PNG Quantization**: Renders crisp `2x`/`3x` screenshots using your system Chrome/Edge via raw CDP and shrinks opaque PNGs with a built-in median-cut 256-color quantizer.
 - **Real CSS `:hover` & `:active` Button States (`data-hit-fx="1"`)**: Forces pseudo-states via CDP to bake genuine HTML/CSS hover and pressed button textures directly into JsonUI (`$hover_tex` / `$press_tex`) alongside per-button custom sounds (`data-sound`).
@@ -68,7 +68,7 @@ Writing rich Minecraft Bedrock UIs directly in **JsonUI** (`ui/chest_screen.json
 - **One-Click `.mcaddon` Packaging (`baked-ui pack`)**: Pure-Node POSIX ZIP packager + `dev --watch --auto-bake` live reload + full `init` manifests.
 - **`flip_book` SVG/Canvas/CSS Animations (`[data-anim]`)**: Captures seamless loop frames and stitches horizontal spritesheets + JsonUI `flip_book` bindings automatically in pure Node.js.
 - **Live Server-Driven Text (`[data-dyn]`)**: Samples parent solid background colors to mask placeholder text and overlays live `ItemStack.nameTag` values directly in JsonUI.
-- **Behavior Pack Runtime SDK (`bedrock-baked-ui/runtime`)**: Drop-in `BakedMenuManager` with early-execution safety, PvP auto-dodge, melee hit pass-through, tick-late marker sweep safety, and orphan entity cleanup.
+- **Behavior Pack Runtime SDK (`bedrock-baked-ui/runtime`)**: Drop-in `BakedMenuManager` supporting `VirtualContainer` (`backend: 'virtual-container' | 'auto' | 'entity'`, with automatic `"version": "beta"` manifest scaffolding, `PreviousScreenClosing` / `UserBusy` retry, and stray-item rescue) plus legacy Entity Inventory guards (`pvpDodge`, orphan entity cleanup, and foreign-interact blocking).
 - **Experimental Transparent HUD (`baked-ui bake-hud`)**: Compiles transparent `[data-hud-widget]` overlays and byte-sliced `[data-hud-dyn]` live telemetry fields (supports both `subtitle` and `title` channels).
 
 ---
@@ -114,8 +114,8 @@ npx bedrock-baked-ui validate
 ```
 
 Generated outputs:
-- **RP**: `textures/ui/<subdir>/*.png`, `ui/<ns>.json`, `ui/chest_screen.json`, `ui/pocket_containers.json`, `ui/server_form.json`, `ui/_ui_defs.json`, plus invisible client entity/geometry/render controller.
-- **BP**: `entities/<ns>_<name>.json` and `src/generated/baked_site.json` manifest.
+- **RP**: `textures/ui/<subdir>/*.png`, `ui/<ns>.json`, `ui/virtual_container_screen.json` (`virtual-container` / `auto`), `ui/chest_screen.json` & `ui/pocket_containers.json` (`entity` / `auto`), `ui/server_form.json`, `ui/_ui_defs.json` (plus invisible client entity/geometry/render controller when `site.backend` is `'entity'` or `'auto'`).
+- **BP**: `src/generated/baked_site.json` manifest (and `entities/<ns>_<name>.json` when `site.emitEntity` is enabled; `init` defaults to `backend: 'virtual-container'` with `"version": "beta"` dependencies in `packs/bp/manifest.json`).
 
 ### 4. Wire the Behavior Pack Runtime SDK
 
@@ -286,7 +286,7 @@ See [docs/guide.md](docs/guide.md) for the complete architecture reference, trou
 ## CLI Reference
 
 ```bash
-baked-ui init [dir] [--namespace <ns>] [--entity <ns:name>] [--theme gold|classic|neon|minimal] [--no-hud] [--force]
+baked-ui init [dir] [--namespace <ns>] [--entity <ns:name>] [--theme gold|classic|neon|minimal] [--backend virtual-container|auto|entity] [--no-hud] [--force]
 baked-ui dev [--config <path>] [--port 4173] [--hud] [--watch] [--auto-bake]
 baked-ui bake [--config <path>] [--scale 1..3] [--no-quantize]
 baked-ui bake-hud [--config <path>] [--scale 1..4] [--channel subtitle|title]

@@ -1,4 +1,4 @@
-// Bedrock Behavior Pack Runtime Controller for HTML-Baked Entity Inventory UI + ActionFormData fallback.
+// Bedrock Behavior Pack Runtime Controller for HTML-Baked UI (VirtualContainer Beta API, Entity Inventory UI, and ActionFormData fallback).
 
 import {
   Entity,
@@ -9,7 +9,7 @@ import {
   system,
   world,
 } from '@minecraft/server';
-import type { BakedButton, BakedCanvasTilePayload, BakedSiteManifest } from '../types.js';
+import type { BakedButton, BakedCanvasTilePayload, BakedSiteManifest, MenuBackend } from '../types.js';
 import {
   applyBakedButton,
   buildActionFormSpec,
@@ -23,22 +23,40 @@ import {
   type BakedMenuState,
   type InvSlotSpec,
 } from './sim.js';
+import {
+  getVirtualContainerAfterEvents,
+  getVirtualContainerManager,
+  isRetryableVirtualOpenError,
+  isVirtualContainerSupported,
+  type VirtualContainerCloseAfterEventLike,
+  type VirtualContainerCloseReasonLike,
+  type VirtualContainerItemChangeAfterEventLike,
+  type VirtualContainerLike,
+} from './virtual_container.js';
 
 export interface BakedMenuOptions {
-  /** Optional hotbar item typeId that arms the zero-flicker chest menu while held (e.g. 'minecraft:compass'). */
+  /** Optional hotbar item typeId that triggers/arms the chest menu (`itemUse` in VirtualContainer mode, held-item in Entity mode). */
   triggerItemId?: string;
   /** Optional exact nameTag check on the trigger item (if omitted, any item matching triggerItemId qualifies). */
   triggerItemNameTag?: string;
-  /** Optional custom predicate to decide whether a player's menu should stay armed. */
+  /** Optional custom predicate to decide whether a player's menu trigger is active. */
   isTriggerHeld?: (player: Player) => boolean;
-  /** Duration in ticks that `open(player)` keeps the menu armed even without holding a trigger item (default: 1200). */
+  /** Duration in ticks that `open(player)` keeps the entity menu armed even without holding a trigger item (default: 1200). */
   armTicks?: number;
-  /** Dynamic `[data-dyn]` refresh interval in ticks (default: 10 = 0.5s). */
+  /** Dynamic `[data-dyn]` and `[data-bar]` refresh interval in ticks (default: 10 = 0.5s). */
   dynRefreshTicks?: number;
-  /** Orphan menu entity sweep interval in ticks (default: 100 = 5s). */
+  /** Orphan menu entity sweep interval in ticks (entity backend only, default: 100 = 5s). */
   orphanSweepTicks?: number;
-  /** Forward melee swings & auto-dodge when a living target is in front of the player (default: true). */
+  /** Forward melee swings & auto-dodge when a living target is in front of the player (entity backend only, default: true). */
   pvpDodge?: boolean;
+  /** Container UI backend: `'virtual-container'` (Beta API), `'entity'` (legacy), or `'auto'` (defaults to `manifest.backend ?? 'auto'`). */
+  backend?: MenuBackend;
+  /** Maximum automatic retries when `VirtualContainer.open()` hits `PreviousScreenClosing`, `PlayerNotReady`, or `UserBusy` (default: 10). */
+  virtualOpenRetries?: number;
+  /** Delay in ticks between automatic `VirtualContainer.open()` retries (default: 4). */
+  virtualOpenRetryTicks?: number;
+  /** Fall back to `ActionFormData` if `'virtual-container'` backend is requested on a runtime without Beta APIs (default: true). */
+  fallbackToActionForm?: boolean;
   /** Resolves live string values for every `[data-dyn="id"]` present in the current state. */
   resolveDynamicValues?: (player: Player, state: BakedMenuState) => Record<string, string>;
   /** Resolves live 0..100 percentage values for every `[data-bar="id"]` present in the current state. */
@@ -47,8 +65,10 @@ export interface BakedMenuOptions {
   resolveCanvasFrames?: (player: Player, state: BakedMenuState) => Record<string, readonly BakedCanvasTilePayload[]>;
   /** Called whenever a player clicks a baked button (after `state.bakedKey` advances to `button.nextState`). */
   onButtonClick?: (player: Player, button: BakedButton, state: BakedMenuState) => void;
-  /** Called when a `data-special="close"` button is clicked or the menu is explicitly closed. */
+  /** Called when a `data-special="close"` button is clicked or the menu is closed. */
   onClose?: (player: Player, state: BakedMenuState) => void;
+  /** Called when a `VirtualContainer` screen closes with its Bedrock close reason (not fired during automatic `UserBusy` retries). */
+  onVirtualClose?: (player: Player, reason: VirtualContainerCloseReasonLike, state: BakedMenuState) => void;
   /**
    * Called (one tick later, outside the restricted before-event) when a player's right-click on someone
    * else's menu entity — or an orphaned one — was blocked. `ownerName` is undefined for orphaned entities.
@@ -62,39 +82,64 @@ type InvContainer = {
   size: number;
   getItem(slot: number): ItemStack | undefined;
   setItem(slot: number, item?: ItemStack): void;
+  addItem?(itemStack: ItemStack): ItemStack | undefined;
 };
+
+interface VirtualSession {
+  player: Player;
+  playerName: string;
+  container: VirtualContainerLike;
+  token: number;
+  phase: 'opening' | 'open' | 'closed';
+  retriesLeft: number;
+  closeNotified: boolean;
+  retryRunId?: number;
+}
 
 function invOf(entity: { getComponent(id: string): unknown }): InvContainer | undefined {
   return (entity.getComponent(EntityComponentTypes.Inventory) as { container?: InvContainer } | undefined)?.container;
 }
 
 /**
- * Manages zero-flicker Entity Inventory UI menus (plus optional ActionFormData fallback)
- * for all online players in a Minecraft Bedrock Behavior Pack.
+ * Manages zero-flicker baked UI menus over Bedrock Beta `VirtualContainer`, legacy Entity Inventory UI,
+ * and optional `ActionFormData` fallback for all online players in a Behavior Pack.
  */
 export class BakedMenuManager {
   readonly manifest: BakedSiteManifest;
   readonly entityId: string;
   private readonly opts: BakedMenuOptions;
+  private readonly resolvedBackend: 'virtual-container' | 'entity';
   private readonly armTicks: number;
   private readonly dynRefreshTicks: number;
   private readonly orphanSweepTicks: number;
   private readonly pvpDodge: boolean;
+  private readonly virtualOpenRetries: number;
+  private readonly virtualOpenRetryTicks: number;
+  private readonly fallbackToActionForm: boolean;
 
   private readonly playerStates = new Map<string, BakedMenuState>();
   private readonly menuEntities = new Map<string, Entity>();
   /** Reverse index: menu entity id -> owning player name (used to block foreign interactions). */
   private readonly entityOwners = new Map<string, string>();
+  private readonly virtualSessions = new Map<string, VirtualSession>();
+  private readonly containerSessions = new Map<VirtualContainerLike, VirtualSession>();
+  private readonly openTokens = new Map<string, number>();
   private readonly parkUntilTick = new Map<string, number>();
   private readonly armedUntil = new Map<string, number>();
   private readonly lastHeld = new Map<string, boolean>();
   private readonly lastTakenMarker = new Map<string, { tag: string; tick: number }>();
   private readonly formTokens = new Map<string, number>();
   private readonly cachedCanvasSlots = new Map<string, Map<number, BakedCanvasTilePayload>>();
+  private readonly unsubscribers: Array<() => void> = [];
 
   private installed = false;
   private pollRunId: number | undefined;
   private sweepRunId: number | undefined;
+
+  /** Returns true if the current Bedrock runtime exposes the Beta `VirtualContainer` APIs. */
+  static isVirtualContainerSupported(): boolean {
+    return isVirtualContainerSupported(world);
+  }
 
   constructor(manifest: BakedSiteManifest, opts: BakedMenuOptions = {}) {
     this.manifest = manifest;
@@ -104,12 +149,47 @@ export class BakedMenuManager {
     this.dynRefreshTicks = Math.max(1, opts.dynRefreshTicks ?? 10);
     this.orphanSweepTicks = Math.max(20, opts.orphanSweepTicks ?? 100);
     this.pvpDodge = opts.pvpDodge ?? true;
+    this.virtualOpenRetries = Math.max(0, Math.round(opts.virtualOpenRetries ?? 10));
+    this.virtualOpenRetryTicks = Math.max(1, Math.round(opts.virtualOpenRetryTicks ?? 4));
+    this.fallbackToActionForm = opts.fallbackToActionForm ?? true;
+
+    const wantedBackend = opts.backend ?? manifest.backend ?? 'auto';
+    if (wantedBackend === 'entity') {
+      this.resolvedBackend = 'entity';
+    } else if (wantedBackend === 'virtual-container') {
+      this.resolvedBackend = 'virtual-container';
+    } else {
+      this.resolvedBackend = isVirtualContainerSupported(world) ? 'virtual-container' : 'entity';
+    }
+  }
+
+  /** Returns the resolved container backend active for this manager (`'virtual-container'` or `'entity'`). */
+  get activeBackend(): 'virtual-container' | 'entity' {
+    return this.resolvedBackend;
+  }
+
+  /** Returns the player's currently tracked `VirtualContainer`, if any. */
+  getVirtualContainer(playerName: string): VirtualContainerLike | undefined {
+    return this.virtualSessions.get(playerName)?.container;
   }
 
   private logErr(context: string, err: unknown): void {
     try {
       this.opts.onError?.(context, err);
     } catch {}
+  }
+
+  private trackSub<T>(
+    signal: { subscribe(cb: (ev: T) => void): (ev: T) => void; unsubscribe(cb: (ev: T) => void): void } | undefined,
+    cb: (ev: T) => void,
+  ): void {
+    if (!signal) return;
+    const bound = signal.subscribe(cb);
+    this.unsubscribers.push(() => {
+      try {
+        signal.unsubscribe(bound);
+      } catch {}
+    });
   }
 
   /** Gets or initializes the player's menu state. */
@@ -127,8 +207,12 @@ export class BakedMenuManager {
     return this.playerStates.get(playerName);
   }
 
-  /** Returns true if the player currently has an active menu entity spawned. */
+  /** Returns true if the player currently has an active menu container open. */
   isOpen(playerName: string): boolean {
+    if (this.resolvedBackend === 'virtual-container') {
+      const session = this.virtualSessions.get(playerName);
+      return Boolean(session && session.phase === 'open');
+    }
     try {
       return this.menuEntities.get(playerName)?.isValid === true;
     } catch {
@@ -141,7 +225,7 @@ export class BakedMenuManager {
     return this.entityOwners.get(entityId);
   }
 
-  /** Returns all valid online players that currently have an active menu entity spawned. */
+  /** Returns all valid online players that currently have an active menu container open. */
   getOpenPlayers(): Player[] {
     const out: Player[] = [];
     for (const p of world.getAllPlayers()) {
@@ -149,6 +233,15 @@ export class BakedMenuManager {
       if (this.isOpen(p.name)) out.push(p);
     }
     return out;
+  }
+
+  private getActiveContainer(playerName: string): InvContainer | undefined {
+    if (this.resolvedBackend === 'virtual-container') {
+      const s = this.virtualSessions.get(playerName);
+      return s && s.phase === 'open' ? s.container : undefined;
+    }
+    const e = this.menuEntities.get(playerName);
+    return e?.isValid ? invOf(e) : undefined;
   }
 
   private payloadEqual(a: BakedCanvasTilePayload, b: BakedCanvasTilePayload): boolean {
@@ -181,13 +274,11 @@ export class BakedMenuManager {
       this.cachedCanvasSlots.set(player.name, cache);
     }
 
-    const e = this.menuEntities.get(player.name);
-    if (!e?.isValid) {
+    const c = this.getActiveContainer(player.name);
+    if (!c) {
       for (const t of tiles) cache.set(t.slot, t);
       return 0;
     }
-    const c = invOf(e);
-    if (!c) return 0;
 
     const trustDirty = opts?.trustDirty === true;
     const maxSlots = Math.min(this.manifest.containerSize ?? 27, c.size);
@@ -211,12 +302,99 @@ export class BakedMenuManager {
   }
 
   /**
-   * Installs tick polling, tick-late marker sweep, orphan entity cleanup, foreign-interaction guard,
-   * and PvP melee pass-through.
+   * Installs event handlers and polling loops for the resolved backend (`virtual-container` or `entity`).
    */
   install(): void {
     if (this.installed) return;
     this.installed = true;
+
+    // Marker sweep rule: playerInventoryItemChange can fire a tick late; always re-read the slot before clearing
+    // so an item rewarded by the same button click is never erased.
+    this.trackSub(world.afterEvents.playerInventoryItemChange, (ev) => {
+      try {
+        const it = ev.itemStack;
+        if (it?.typeId !== MENU_MARKER_ITEM || !isBakedMarkerTag(it.nameTag)) return;
+        if (it.nameTag) {
+          this.lastTakenMarker.set(ev.player.name, { tag: it.nameTag, tick: system.currentTick });
+        }
+        const c = invOf(ev.player);
+        const now = c?.getItem(ev.slot);
+        if (now?.typeId === MENU_MARKER_ITEM && isBakedMarkerTag(now.nameTag)) {
+          c?.setItem(ev.slot, undefined);
+        }
+      } catch {}
+    });
+
+    this.trackSub(world.afterEvents.playerLeave, (ev) => {
+      this.closeByName(ev.playerName);
+      this.playerStates.delete(ev.playerName);
+    });
+
+    if (this.resolvedBackend === 'virtual-container') {
+      const vEvents = getVirtualContainerAfterEvents(world);
+      if (vEvents) {
+        this.trackSub(vEvents.virtualContainerItemChange, (ev) => this.handleVirtualItemChange(ev));
+        this.trackSub(vEvents.virtualContainerClose, (ev) => this.handleVirtualClose(ev));
+      }
+
+      const itemUseSig = (
+        world.afterEvents as unknown as {
+          itemUse?: {
+            subscribe(cb: (ev: { source?: Player; itemStack?: ItemStack }) => void): (ev: {
+              source?: Player;
+              itemStack?: ItemStack;
+            }) => void;
+            unsubscribe(cb: (ev: { source?: Player; itemStack?: ItemStack }) => void): void;
+          };
+        }
+      ).itemUse;
+      if ((this.opts.triggerItemId || this.opts.isTriggerHeld) && itemUseSig) {
+        this.trackSub(itemUseSig, (ev) => {
+          try {
+            const player = ev.source;
+            if (!player || player.typeId !== 'minecraft:player' || !player.isValid) return;
+            const matches = this.opts.isTriggerHeld
+              ? this.opts.isTriggerHeld(player)
+              : Boolean(
+                  this.opts.triggerItemId &&
+                    ev.itemStack?.typeId === this.opts.triggerItemId &&
+                    (!this.opts.triggerItemNameTag || ev.itemStack.nameTag === this.opts.triggerItemNameTag),
+                );
+            if (!matches) return;
+            const curSession = this.virtualSessions.get(player.name);
+            if (curSession && curSession.phase !== 'closed') return;
+            this.open(player);
+          } catch (err) {
+            this.logErr('virtual.itemUse', err);
+          }
+        });
+      }
+
+      this.pollRunId = system.runInterval(() => {
+        if (this.virtualSessions.size === 0) return;
+        for (const session of [...this.virtualSessions.values()]) {
+          if (session.phase !== 'open') continue;
+          try {
+            if (!session.player.isValid) {
+              this.closeByName(session.playerName);
+              continue;
+            }
+            const st = this.getState(session.player);
+            const cur = getBakedState(this.manifest, st);
+            if (this.opts.resolveCanvasFrames && cur.canvasSlots?.length) {
+              this.syncContainer(session.container, st, session.player);
+            } else if (cur.dynSlots?.length || cur.barSlots?.length) {
+              this.syncDynamicSlotsOnly(session.container, st, session.player);
+            }
+          } catch (err) {
+            this.logErr(`virtual.refresh(${session.playerName})`, err);
+          }
+        }
+      }, this.dynRefreshTicks);
+      return;
+    }
+
+    // Legacy Entity Inventory UI backend:
     // Defer initial sweep out of early execution (World::getAllPlayers is disallowed at module top-level in Bedrock 2.x)
     system.run(() => {
       try {
@@ -242,7 +420,7 @@ export class BakedMenuManager {
     // nearby player could right-click it, open the owner's menu, and drive it (clicks are applied to the
     // owner's state). Cancel the interaction before the container opens unless the clicker owns that entity.
     // Orphaned menu entities (no owner, e.g. left over from a reload) are blocked for everyone.
-    world.beforeEvents.playerInteractWithEntity.subscribe((ev) => {
+    this.trackSub(world.beforeEvents.playerInteractWithEntity, (ev) => {
       try {
         if (ev.target.typeId !== this.entityId) return;
         const ownerName = this.entityOwners.get(ev.target.id);
@@ -267,25 +445,8 @@ export class BakedMenuManager {
       }
     });
 
-    // Marker sweep rule: playerInventoryItemChange can fire a tick late; always re-read the slot before clearing
-    // so an item rewarded by the same button click is never erased.
-    world.afterEvents.playerInventoryItemChange.subscribe((ev) => {
-      try {
-        const it = ev.itemStack;
-        if (it?.typeId !== MENU_MARKER_ITEM || !isBakedMarkerTag(it.nameTag)) return;
-        if (it.nameTag) {
-          this.lastTakenMarker.set(ev.player.name, { tag: it.nameTag, tick: system.currentTick });
-        }
-        const c = invOf(ev.player);
-        const now = c?.getItem(ev.slot);
-        if (now?.typeId === MENU_MARKER_ITEM && isBakedMarkerTag(now.nameTag)) {
-          c?.setItem(ev.slot, undefined);
-        }
-      } catch {}
-    });
-
     if (this.pvpDodge) {
-      world.afterEvents.entityHitEntity.subscribe((ev) => {
+      this.trackSub(world.afterEvents.entityHitEntity, (ev) => {
         try {
           if (ev.hitEntity?.typeId !== this.entityId) return;
           const rawAttacker = ev.damagingEntity;
@@ -306,16 +467,16 @@ export class BakedMenuManager {
         } catch {}
       });
     }
-
-    world.afterEvents.playerLeave.subscribe((ev) => {
-      this.closeByName(ev.playerName);
-      this.playerStates.delete(ev.playerName);
-    });
   }
 
-  /** Arms the zero-flicker Entity Inventory UI for `player` and navigates to `route` if given. */
+  /** Opens or updates the baked UI for `player` and navigates to `route` if given. */
   open(player: Player, route?: string): void {
     if (!player.isValid) return;
+    if (this.resolvedBackend === 'virtual-container') {
+      this.openVirtual(player, route);
+      return;
+    }
+
     const st = this.getState(player);
     if (route) st.bakedKey = resolveRouteKey(this.manifest, route);
 
@@ -343,14 +504,15 @@ export class BakedMenuManager {
 
     this.lastHeld.set(player.name, this.isHoldingTrigger(player));
     const entity = this.ensureMenuEntity(player);
-    if (entity) this.syncContainer(entity, st, player);
+    const ec = entity ? invOf(entity) : undefined;
+    if (ec) this.syncContainer(ec, st, player);
   }
 
   /** Immediately refreshes the player's menu container (e.g. after external game state changes). */
   refresh(player: Player): void {
-    const e = this.menuEntities.get(player.name);
-    if (!e?.isValid || !player.isValid) return;
-    this.syncContainer(e, this.getState(player), player);
+    const c = this.getActiveContainer(player.name);
+    if (!c || !player.isValid) return;
+    this.syncContainer(c, this.getState(player), player);
   }
 
   /** Navigates a player's menu to `route` in-place (zero flicker) without reopening. */
@@ -360,8 +522,12 @@ export class BakedMenuManager {
     this.refresh(player);
   }
 
-  /** Closes the menu entity for `player`. */
+  /** Closes the menu container for `player`. */
   close(player: Player): void {
+    if (this.resolvedBackend === 'virtual-container') {
+      this.closeVirtual(player);
+      return;
+    }
     this.armedUntil.delete(player.name);
     this.lastTakenMarker.delete(player.name);
     this.cachedCanvasSlots.delete(player.name);
@@ -372,6 +538,12 @@ export class BakedMenuManager {
 
   /** Closes and cleans up menu state by player name. */
   closeByName(playerName: string): void {
+    if (this.resolvedBackend === 'virtual-container') {
+      this.lastTakenMarker.delete(playerName);
+      this.formTokens.set(playerName, (this.formTokens.get(playerName) ?? 0) + 1);
+      this.detachVirtualSession(playerName);
+      return;
+    }
     this.armedUntil.delete(playerName);
     this.lastHeld.delete(playerName);
     this.lastTakenMarker.delete(playerName);
@@ -382,11 +554,15 @@ export class BakedMenuManager {
 
   /**
    * Opens the baked menu using `@minecraft/server-ui` `ActionFormData` (`ui/server_form.json` fallback).
-   * Useful for chat commands or environments where Entity Inventory UI is unavailable.
+   * Useful for chat commands or environments where chest container UIs are unavailable.
    */
   async openActionFormFallback(player: Player, route?: string): Promise<void> {
     if (!player.isValid) return;
-    this.removeMenuEntity(player.name);
+    if (this.resolvedBackend === 'virtual-container') {
+      this.detachVirtualSession(player.name, player);
+    } else {
+      this.removeMenuEntity(player.name);
+    }
 
     const serverUi = await import('@minecraft/server-ui');
     const ActionFormData = serverUi.ActionFormData;
@@ -435,9 +611,27 @@ export class BakedMenuManager {
     }
   }
 
-  /** Removes all active menu entities and clears intervals (useful for tests or hot reload). */
+  /** Closes all active menus, clears intervals/timers, and unsubscribes all listeners. */
   dispose(): void {
     for (const name of [...this.menuEntities.keys()]) this.removeMenuEntity(name);
+    for (const name of [...this.virtualSessions.keys()]) this.detachVirtualSession(name);
+    for (const session of [...this.containerSessions.values()]) {
+      if (session.retryRunId !== undefined) {
+        try {
+          system.clearRun(session.retryRunId);
+        } catch {}
+        session.retryRunId = undefined;
+      }
+      session.phase = 'closed';
+      session.closeNotified = true;
+      try {
+        session.container.close();
+      } catch {}
+    }
+    this.virtualSessions.clear();
+    this.containerSessions.clear();
+    this.openTokens.clear();
+
     for (const id of [this.pollRunId, this.sweepRunId]) {
       if (id !== undefined) {
         try {
@@ -447,6 +641,14 @@ export class BakedMenuManager {
     }
     this.pollRunId = undefined;
     this.sweepRunId = undefined;
+
+    while (this.unsubscribers.length > 0) {
+      const unsub = this.unsubscribers.pop()!;
+      try {
+        unsub();
+      } catch {}
+    }
+
     this.installed = false;
     this.playerStates.clear();
     this.entityOwners.clear();
@@ -457,6 +659,390 @@ export class BakedMenuManager {
     this.formTokens.clear();
     this.cachedCanvasSlots.clear();
   }
+
+  // --- VirtualContainer backend internals ---
+
+  private openVirtual(player: Player, route?: string): void {
+    const mgr = getVirtualContainerManager(world);
+    const vEvents = getVirtualContainerAfterEvents(world);
+    if (!mgr || !vEvents) {
+      this.logErr(
+        `virtual.unavailable(${player.name})`,
+        new Error('VirtualContainer API is unavailable (requires Bedrock Beta APIs).'),
+      );
+      if (this.fallbackToActionForm) {
+        void this.openActionFormFallback(player, route);
+      }
+      return;
+    }
+
+    const st = this.getState(player);
+    if (route) st.bakedKey = resolveRouteKey(this.manifest, route);
+
+    const existing = this.virtualSessions.get(player.name);
+    if (existing && existing.phase !== 'closed') {
+      this.syncContainer(existing.container, st, player);
+      return;
+    }
+
+    const token = (this.openTokens.get(player.name) ?? 0) + 1;
+    this.openTokens.set(player.name, token);
+    this.cachedCanvasSlots.delete(player.name);
+
+    const container = mgr.create({
+      size: this.manifest.containerSize ?? 27,
+      title: this.manifest.invTitleTag,
+    });
+    const session: VirtualSession = {
+      player,
+      playerName: player.name,
+      container,
+      token,
+      phase: 'opening',
+      retriesLeft: this.virtualOpenRetries,
+      closeNotified: false,
+    };
+    this.virtualSessions.set(player.name, session);
+    this.containerSessions.set(container, session);
+
+    st.openedTick = system.currentTick;
+    this.syncContainer(container, st, player);
+    this.tryOpenVirtualSession(session);
+  }
+
+  private tryOpenVirtualSession(session: VirtualSession): void {
+    if (session.phase === 'closed') return;
+    if (this.virtualSessions.get(session.playerName) !== session) return;
+    if (this.openTokens.get(session.playerName) !== session.token) return;
+    if (!session.player.isValid) {
+      this.cleanupVirtualSession(session);
+      return;
+    }
+
+    if (session.retryRunId !== undefined) {
+      try {
+        system.clearRun(session.retryRunId);
+      } catch {}
+      session.retryRunId = undefined;
+    }
+
+    const st = this.getState(session.player);
+    this.syncContainer(session.container, st, session.player);
+    session.phase = 'open';
+    try {
+      session.container.open(session.player);
+    } catch (err) {
+      if (isRetryableVirtualOpenError(err) && session.retriesLeft > 0) {
+        session.phase = 'opening';
+        session.retriesLeft -= 1;
+        session.retryRunId = system.runTimeout(() => {
+          session.retryRunId = undefined;
+          this.tryOpenVirtualSession(session);
+        }, this.virtualOpenRetryTicks);
+        return;
+      }
+      this.logErr(`virtual.open(${session.playerName})`, err);
+      this.cleanupVirtualSession(session);
+    }
+  }
+
+  private cleanupVirtualSession(session: VirtualSession): void {
+    session.phase = 'closed';
+    if (session.retryRunId !== undefined) {
+      try {
+        system.clearRun(session.retryRunId);
+      } catch {}
+      session.retryRunId = undefined;
+    }
+    this.containerSessions.delete(session.container);
+    if (this.virtualSessions.get(session.playerName) === session) {
+      this.virtualSessions.delete(session.playerName);
+      this.cachedCanvasSlots.delete(session.playerName);
+    }
+  }
+
+  private detachVirtualSession(playerName: string, playerForClose?: Player): VirtualSession | undefined {
+    this.openTokens.set(playerName, (this.openTokens.get(playerName) ?? 0) + 1);
+    this.cachedCanvasSlots.delete(playerName);
+    const session = this.virtualSessions.get(playerName);
+    if (!session) return undefined;
+    this.virtualSessions.delete(playerName);
+    if (session.retryRunId !== undefined) {
+      try {
+        system.clearRun(session.retryRunId);
+      } catch {}
+      session.retryRunId = undefined;
+    }
+    session.phase = 'closed';
+    session.closeNotified = true;
+
+    let closedCount = 0;
+    let remainingViewers = 0;
+    try {
+      if (playerForClose?.isValid) {
+        closedCount = session.container.close(playerForClose);
+      } else {
+        closedCount = session.container.close();
+      }
+    } catch {}
+    try {
+      remainingViewers = session.container.getViewers().length;
+    } catch {}
+
+    if (closedCount === 0 && remainingViewers === 0) {
+      this.containerSessions.delete(session.container);
+    }
+    return session;
+  }
+
+  private closeVirtual(player: Player): void {
+    this.lastTakenMarker.delete(player.name);
+    const session = this.detachVirtualSession(player.name, player);
+    this.sweepMarkerItems(player);
+    const st = this.playerStates.get(player.name);
+    if (session && st) {
+      try {
+        this.opts.onClose?.(player, st);
+      } catch (err) {
+        this.logErr(`onClose(${player.name})`, err);
+      }
+    }
+  }
+
+  private isMarkerItem(item: ItemStack | undefined): boolean {
+    return Boolean(item && item.typeId === MENU_MARKER_ITEM && isBakedMarkerTag(item.nameTag));
+  }
+
+  private returnItemToPlayer(player: Player, item: ItemStack): void {
+    if (!player.isValid) return;
+    try {
+      const pInv = invOf(player);
+      let leftover: ItemStack | undefined = item;
+      if (pInv && typeof pInv.addItem === 'function') {
+        leftover = pInv.addItem(item);
+      }
+      if (leftover) {
+        player.dimension.spawnItem(leftover, player.location);
+      }
+    } catch (err) {
+      this.logErr(`virtual.returnItem(${player.name})`, err);
+    }
+  }
+
+  private handleVirtualItemChange(ev: VirtualContainerItemChangeAfterEventLike): void {
+    try {
+      const session = this.containerSessions.get(ev.container);
+      if (!session || session.phase !== 'open') return;
+      if (this.virtualSessions.get(session.playerName) !== session) return;
+
+      const player = ev.player;
+      if (!player?.isValid || player.name !== session.playerName) return;
+
+      const slot = ev.slot;
+      if (ev.itemStack && !this.isMarkerItem(ev.itemStack)) {
+        const curAtSlot = session.container.getItem(slot);
+        if (curAtSlot && !this.isMarkerItem(curAtSlot)) {
+          session.container.setItem(slot, undefined);
+        }
+        this.returnItemToPlayer(player, ev.itemStack);
+      }
+
+      this.sweepMarkerItems(player);
+
+      const st = this.getState(player);
+      const cur = getBakedState(this.manifest, st);
+      const maxSlots = Math.min(this.manifest.containerSize ?? 27, session.container.size);
+
+      if (slot === 0) {
+        if (session.container.getItem(0) !== undefined) session.container.setItem(0, undefined);
+        return;
+      }
+
+      const slot1 = session.container.getItem(1);
+      if (slot === 1 || slot1?.typeId !== MENU_MARKER_ITEM || slot1.nameTag !== cur.tag) {
+        this.syncContainer(session.container, st, player);
+        return;
+      }
+
+      const btnIdx = slot - 2;
+      if (btnIdx < 0 || btnIdx >= cur.buttons.length || slot >= maxSlots) {
+        this.syncContainer(session.container, st, player);
+        return;
+      }
+
+      const btn = cur.buttons[btnIdx];
+      const expected = `${btn.hitTag}${btn.label}`;
+      if (ev.itemStack?.typeId === MENU_MARKER_ITEM && ev.itemStack.nameTag === expected) {
+        return;
+      }
+      if (ev.beforeItemStack?.typeId !== MENU_MARKER_ITEM || ev.beforeItemStack.nameTag !== expected) {
+        this.applySlotItem(session.container, slot, expected);
+        return;
+      }
+
+      if (btn.special === 'close') {
+        this.close(player);
+        return;
+      }
+
+      const prevKey = st.bakedKey;
+      applyBakedButton(this.manifest, st, btn);
+      try {
+        this.opts.onButtonClick?.(player, btn, st);
+      } catch (err) {
+        this.logErr(`onButtonClick(${player.name})`, err);
+      }
+
+      if (!player.isValid) return;
+      if (this.virtualSessions.get(session.playerName) !== session || session.phase !== 'open') return;
+
+      if (st.bakedKey !== prevKey) {
+        this.syncContainer(session.container, st, player);
+      } else {
+        this.applySlotItem(session.container, slot, expected);
+        this.syncDynamicSlotsOnly(session.container, st, player);
+      }
+    } catch (err) {
+      this.logErr('virtual.itemChange', err);
+    }
+  }
+
+  private rescueVirtualCloseItems(player: Player, ev: VirtualContainerCloseAfterEventLike): void {
+    try {
+      const rawItems = (ev as { items?: unknown }).items;
+      if (!rawItems || typeof rawItems !== 'object') return;
+      type ItemLike = VirtualContainerCloseAfterEventLike['items'][number];
+
+      const rawLength = (rawItems as { length?: unknown }).length;
+      if (typeof rawLength === 'number' && Number.isFinite(rawLength)) {
+        if (rawLength <= 0) return;
+        const indexed = rawItems as { [index: number]: ItemLike };
+        for (let i = 0; i < rawLength; i++) {
+          const it = indexed[i];
+          if (it && !this.isMarkerItem(it)) {
+            this.returnItemToPlayer(player, it);
+          }
+        }
+        return;
+      }
+
+      const rawSize = (rawItems as { size?: unknown }).size;
+      const rawGetItem = (rawItems as { getItem?: unknown }).getItem;
+      if (
+        typeof rawSize === 'number' &&
+        Number.isFinite(rawSize) &&
+        typeof rawGetItem === 'function'
+      ) {
+        if (rawSize <= 0) return;
+        const containerLike = rawItems as { size: number; getItem(slot: number): ItemLike };
+        for (let i = 0; i < containerLike.size; i++) {
+          const it = containerLike.getItem(i);
+          if (it && !this.isMarkerItem(it)) {
+            this.returnItemToPlayer(player, it);
+          }
+        }
+        return;
+      }
+
+      for (const key of Object.keys(rawItems)) {
+        if (/^\d+$/.test(key)) {
+          const it = (rawItems as Record<string, ItemLike>)[key];
+          if (it && !this.isMarkerItem(it)) {
+            this.returnItemToPlayer(player, it);
+          }
+        }
+      }
+    } catch {
+      // VirtualContainerCloseAfterEvent.items may be non-iterable in Bedrock native runtimes
+    }
+  }
+
+  private handleVirtualClose(ev: VirtualContainerCloseAfterEventLike): void {
+    try {
+      const session = this.containerSessions.get(ev.container);
+      if (!session) return;
+
+      const isLeft = ev.reason === 'PlayerLeft';
+      const playerValid = !isLeft && Boolean(ev.player?.isValid);
+      if (playerValid) {
+        this.rescueVirtualCloseItems(ev.player, ev);
+        try {
+          this.sweepMarkerItems(ev.player);
+        } catch {
+          // Ignore marker sweep errors during close
+        }
+      }
+
+      if (
+        ev.reason === 'UserBusy' &&
+        playerValid &&
+        this.virtualSessions.get(session.playerName) === session &&
+        !session.closeNotified &&
+        session.phase !== 'closed' &&
+        session.retriesLeft > 0 &&
+        this.openTokens.get(session.playerName) === session.token
+      ) {
+        session.phase = 'opening';
+        session.retriesLeft -= 1;
+        if (session.retryRunId !== undefined) {
+          try {
+            system.clearRun(session.retryRunId);
+          } catch {}
+        }
+        session.retryRunId = system.runTimeout(() => {
+          session.retryRunId = undefined;
+          this.tryOpenVirtualSession(session);
+        }, this.virtualOpenRetryTicks);
+        return;
+      }
+
+      this.containerSessions.delete(ev.container);
+      if (session.retryRunId !== undefined) {
+        try {
+          system.clearRun(session.retryRunId);
+        } catch {}
+        session.retryRunId = undefined;
+      }
+      session.phase = 'closed';
+
+      const currentForPlayer = this.virtualSessions.get(session.playerName);
+      if (currentForPlayer === session) {
+        this.virtualSessions.delete(session.playerName);
+        this.cachedCanvasSlots.delete(session.playerName);
+      } else if (currentForPlayer && currentForPlayer.phase === 'opening' && currentForPlayer.retryRunId !== undefined) {
+        try {
+          system.clearRun(currentForPlayer.retryRunId);
+        } catch {}
+        currentForPlayer.retryRunId = system.run(() => {
+          currentForPlayer.retryRunId = undefined;
+          this.tryOpenVirtualSession(currentForPlayer);
+        });
+      }
+
+      if (!session.closeNotified) {
+        session.closeNotified = true;
+        if (playerValid) {
+          const st = this.playerStates.get(session.playerName);
+          if (st) {
+            try {
+              this.opts.onVirtualClose?.(ev.player, ev.reason, st);
+            } catch (err) {
+              this.logErr(`onVirtualClose(${session.playerName})`, err);
+            }
+            try {
+              this.opts.onClose?.(ev.player, st);
+            } catch (err) {
+              this.logErr(`onClose(${session.playerName})`, err);
+            }
+          }
+        }
+      }
+    } catch (err) {
+      this.logErr('virtual.close', err);
+    }
+  }
+
+  // --- Shared container synchronization & Entity backend internals ---
 
   private isHoldingTrigger(player: Player): boolean {
     if (this.opts.isTriggerHeld) return this.opts.isTriggerHeld(player);
@@ -511,9 +1097,7 @@ export class BakedMenuManager {
     return true;
   }
 
-  private syncContainer(entity: Entity, state: BakedMenuState, player: Player): void {
-    const c = invOf(entity);
-    if (!c) return;
+  private syncContainer(c: InvContainer, state: BakedMenuState, player: Player): void {
     const dynValues = this.opts.resolveDynamicValues ? this.opts.resolveDynamicValues(player, state) : {};
     const barValues = this.opts.resolveBarValues ? this.opts.resolveBarValues(player, state) : {};
     const canvasFrames = this.opts.resolveCanvasFrames ? this.opts.resolveCanvasFrames(player, state) : {};
@@ -547,9 +1131,7 @@ export class BakedMenuManager {
     }
   }
 
-  private syncDynamicSlotsOnly(entity: Entity, state: BakedMenuState, player: Player): void {
-    const c = invOf(entity);
-    if (!c) return;
+  private syncDynamicSlotsOnly(c: InvContainer, state: BakedMenuState, player: Player): void {
     const cur = getBakedState(this.manifest, state);
     const maxSlots = Math.min(this.manifest.containerSize ?? 27, c.size);
 
@@ -643,7 +1225,8 @@ export class BakedMenuManager {
         this.entityOwners.set(e.id, player.name);
         const st = this.getState(player);
         st.openedTick = system.currentTick;
-        this.syncContainer(e, st, player);
+        const ec = invOf(e);
+        if (ec) this.syncContainer(ec, st, player);
       } catch (err) {
         this.logErr(`entity.spawn(${player.name})`, err);
         return undefined;
@@ -689,7 +1272,7 @@ export class BakedMenuManager {
     const slot1 = c.getItem(1);
     if (slot1?.typeId !== MENU_MARKER_ITEM || slot1.nameTag !== cur.tag) {
       this.sweepMarkerItems(player);
-      this.syncContainer(menu, state, player);
+      this.syncContainer(c, state, player);
       return;
     }
 
@@ -711,7 +1294,7 @@ export class BakedMenuManager {
         const expected0 = `${cur.buttons[j0].hitTag}${cur.buttons[j0].label}`;
         if (taken && now - taken.tick <= 2 && taken.tag !== expected0) {
           this.sweepMarkerItems(player);
-          this.syncContainer(menu, state, player);
+          this.syncContainer(c, state, player);
           return;
         }
       }
@@ -734,27 +1317,25 @@ export class BakedMenuManager {
       }
 
       const still = this.menuEntities.get(player.name);
-      if (!still?.isValid) return;
+      const sc = still?.isValid ? invOf(still) : undefined;
+      if (!sc) return;
       if (state.bakedKey !== prevKey) {
-        this.syncContainer(still, state, player);
+        this.syncContainer(sc, state, player);
       } else {
-        const sc = invOf(still);
-        if (sc) {
-          for (const j of triggered) {
-            const btn = cur.buttons[j];
-            this.applySlotItem(sc, 2 + j, `${btn.hitTag}${btn.label}`);
-          }
+        for (const j of triggered) {
+          const btn = cur.buttons[j];
+          this.applySlotItem(sc, 2 + j, `${btn.hitTag}${btn.label}`);
         }
-        this.syncDynamicSlotsOnly(still, state, player);
+        this.syncDynamicSlotsOnly(sc, state, player);
       }
       return;
     }
 
     if (now % this.dynRefreshTicks === 0) {
       if (this.opts.resolveCanvasFrames && cur.canvasSlots?.length) {
-        this.syncContainer(menu, state, player);
+        this.syncContainer(c, state, player);
       } else if (cur.dynSlots?.length || cur.barSlots?.length) {
-        this.syncDynamicSlotsOnly(menu, state, player);
+        this.syncDynamicSlotsOnly(c, state, player);
       }
     }
   }

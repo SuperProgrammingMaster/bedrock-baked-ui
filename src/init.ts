@@ -5,14 +5,17 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { BakedUiConfig, HitboxTheme } from './types.js';
+import type { BakedUiConfig, HitboxTheme, MenuBackend } from './types.js';
 import { DEFAULT_CONFIG_FILENAME } from './config.js';
+
+const VALID_BACKENDS = new Set<MenuBackend>(['virtual-container', 'auto', 'entity']);
 
 export interface InitOptions {
   targetDir: string;
   namespace?: string;
   entityId?: string;
   theme?: HitboxTheme;
+  backend?: MenuBackend;
   includeHud?: boolean;
   force?: boolean;
 }
@@ -209,7 +212,7 @@ function starterSiteHtml(ns: string): string {
       '</div>' +
       '<div class="a dock-box" style="left:16px;top:482px;width:1024px;height:98px;">' +
         '<div class="a dynrow" data-dyn="line1" data-dyn-scale="0.95" style="left:10px;top:8px;width:996px;height:36px;">Welcome to ${ns}! Click any button to trigger server actions.</div>' +
-        '<div class="a dynrow" data-dyn="line2" data-dyn-scale="0.90" style="left:10px;top:48px;width:996px;height:36px;">Zero-flicker Entity Inventory UI · 4 dyn slots => up to 21 buttons/page.</div>' +
+        '<div class="a dynrow" data-dyn="line2" data-dyn-scale="0.90" style="left:10px;top:48px;width:996px;height:36px;">Zero-flicker Baked UI · 4 dyn slots => up to 21 buttons/page.</div>' +
       '</div>'
     );
   }
@@ -403,7 +406,8 @@ function starterHudHtml(): string {
 `;
 }
 
-function starterBpExample(): string {
+function starterBpExample(backend: MenuBackend): string {
+  const modeLabel = backend === 'entity' ? 'Entity Inventory UI' : 'VirtualContainer UI';
   return `// Example Behavior Pack wiring using bedrock-baked-ui/runtime.
 // After running \`baked-ui bake\`, import your generated manifest and register BakedMenuManager.
 
@@ -447,7 +451,7 @@ export const menu = new BakedMenuManager(manifest, {
           : \`§aWelcome, \${player.name}! §7State: \${state.bakedKey} | Clicks: \${state.clicks}\`,
         58,
       ),
-      line2: fitText(\`§7SFX: \${w.sfx ? '§aON' : '§cOFF'} §7| Zero-flicker Entity Inventory UI\`, 58),
+      line2: fitText(\`§7SFX: \${w.sfx ? '§aON' : '§cOFF'} §7| Zero-flicker ${modeLabel}\`, 58),
     };
   },
 
@@ -478,9 +482,13 @@ export const menu = new BakedMenuManager(manifest, {
 export function initStarterMenu(): void {
   menu.install();
 
-  // Optional chat command to open ActionFormData fallback: \`!menu form\`
+  // Chat commands: \`!menu\` (opens menu directly) and \`!menu form\` (ActionFormData fallback)
   world.beforeEvents.chatSend.subscribe((ev) => {
-    if (ev.message.trim() === '!menu form') {
+    const msg = ev.message.trim();
+    if (msg === '!menu') {
+      ev.cancel = true;
+      system.run(() => menu.open(ev.sender));
+    } else if (msg === '!menu form') {
       ev.cancel = true;
       system.run(() => { void menu.openActionFormFallback(ev.sender); });
     }
@@ -505,7 +513,8 @@ function starterBpManifest(ns: string, rpUuid: string): string {
         { type: 'script', language: 'javascript', entry: 'scripts/main.js', uuid: crypto.randomUUID(), version: [1, 0, 0] },
       ],
       dependencies: [
-        { module_name: '@minecraft/server', version: '2.0.0' },
+        { module_name: '@minecraft/server', version: 'beta' },
+        { module_name: '@minecraft/server-ui', version: 'beta' },
         { uuid: rpUuid, version: [1, 0, 0] },
       ],
     },
@@ -537,6 +546,10 @@ export function scaffoldProject(opts: InitOptions): InitResult {
   const namespace = opts.namespace ?? 'my_ui';
   const entityId = opts.entityId ?? `${namespace}:menu`;
   const theme: HitboxTheme = opts.theme ?? 'gold';
+  const backend: MenuBackend = opts.backend ?? 'virtual-container';
+  if (!VALID_BACKENDS.has(backend)) {
+    throw new Error(`Invalid backend '${String(backend)}'. Expected one of: virtual-container, auto, entity.`);
+  }
   const includeHud = opts.includeHud ?? true;
   const rpUuid = crypto.randomUUID();
 
@@ -555,7 +568,8 @@ export function scaffoldProject(opts: InitOptions): InitResult {
       theme,
       backdropColor: [28, 19, 10],
       quantize: true,
-      emitEntity: true,
+      backend,
+      emitEntity: backend !== 'virtual-container',
       emitActionForm: true,
       textureSubdir: 'baked_ui',
       manifestOut: 'packs/bp/src/generated/baked_site.json',
@@ -582,7 +596,7 @@ export function scaffoldProject(opts: InitOptions): InitResult {
     { rel: 'ui-src/index.html', content: starterSiteHtml(namespace) },
     { rel: 'packs/bp/manifest.json', content: starterBpManifest(namespace, rpUuid) },
     { rel: 'packs/rp/manifest.json', content: starterRpManifest(namespace, rpUuid) },
-    { rel: 'packs/bp/src/menu_example.ts', content: starterBpExample() },
+    { rel: 'packs/bp/src/menu_example.ts', content: starterBpExample(backend) },
   ];
 
   if (includeHud) {

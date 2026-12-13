@@ -33,6 +33,15 @@ test('end-to-end: init -> preview -> bakeSite -> validate -> bakeHud (subtitle &
     const config = loadConfig(tmpDir);
     assert.equal(config.namespace, 'demo_ui');
     assert.equal(config.entityId, 'demo_ui:menu');
+    assert.equal(config.site.backend, 'virtual-container');
+    assert.equal(config.site.emitEntity, false);
+
+    // Verify BP manifest targets latest Beta Script API automatically ("version": "beta")
+    const bpManifest = JSON.parse(fs.readFileSync(path.join(config.bpDir, 'manifest.json'), 'utf8'));
+    const srvDep = bpManifest.dependencies.find((d) => d.module_name === '@minecraft/server');
+    const uiDep = bpManifest.dependencies.find((d) => d.module_name === '@minecraft/server-ui');
+    assert.equal(srvDep?.version, 'beta');
+    assert.equal(uiDep?.version, 'beta');
 
     // 2. Preview server injects inspector overlay cleanly
     const srv = await startPreviewServer(config, { port: 0 });
@@ -53,12 +62,25 @@ test('end-to-end: init -> preview -> bakeSite -> validate -> bakeHud (subtitle &
     assert.ok(siteRes.hitboxCount > 0 && siteRes.hitboxCount <= 100);
     assert.ok(fs.existsSync(siteRes.manifestPath));
 
-    // Verify BP & RP invisible entity files were emitted
-    assert.ok(fs.existsSync(path.join(config.bpDir, 'entities', 'demo_ui_menu.json')));
-    assert.ok(fs.existsSync(path.join(config.rpDir, 'entity', 'demo_ui_menu.entity.json')));
-    assert.ok(fs.existsSync(path.join(config.rpDir, 'models', 'entity', 'demo_ui_menu.geo.json')));
-    assert.ok(fs.existsSync(path.join(config.rpDir, 'render_controllers', 'demo_ui_menu.render_controllers.json')));
-    assert.ok(fs.existsSync(path.join(config.rpDir, 'textures', 'entity', 'demo_ui', 'empty.png')));
+    // Verify VirtualContainer default emits ZERO entity files and targets virtual_container_screen.json
+    assert.equal(siteRes.manifest.backend, 'virtual-container');
+    assert.equal(fs.existsSync(path.join(config.bpDir, 'entities', 'demo_ui_menu.json')), false);
+    assert.equal(fs.existsSync(path.join(config.rpDir, 'entity', 'demo_ui_menu.entity.json')), false);
+    assert.equal(fs.existsSync(path.join(config.rpDir, 'ui', 'chest_screen.json')), false);
+    assert.equal(fs.existsSync(path.join(config.rpDir, 'ui', 'pocket_containers.json')), false);
+    const vcScreen = JSON.parse(
+      fs.readFileSync(path.join(config.rpDir, 'ui', 'virtual_container_screen.json'), 'utf8'),
+    );
+    assert.equal(vcScreen.namespace, 'virtual_container');
+    assert.ok(
+      vcScreen.desktop_panel &&
+        vcScreen['desktop_panel/root_panel'] &&
+        vcScreen.pocket_panel &&
+        vcScreen['pocket_panel/container'],
+    );
+    const demoUiRaw = fs.readFileSync(path.join(config.rpDir, 'ui', 'demo_ui.json'), 'utf8');
+    assert.ok(demoUiRaw.includes('virtual_container_items'));
+    assert.equal(demoUiRaw.includes('"container_items"'), false);
 
     // Verify flipbook spritesheet dimensions & sidecar JSON
     const anim = siteRes.manifest.animations.beacon;
@@ -92,6 +114,29 @@ test('end-to-end: init -> preview -> bakeSite -> validate -> bakeHud (subtitle &
     // '§h§u§d' is 9 UTF-8 bytes, so the first 20-byte field must slice bytes [9..29) on #hud_title_text_string
     assert.ok(hudUiText.includes("'%.29s' * #hud_title_text_string"));
     assert.ok(hudUiText.includes("'%.9s' * #hud_title_text_string"));
+
+    // 7. Legacy entity backend scaffold emits BP & RP invisible container entity files cleanly
+    const entityDir = path.join(tmpDir, 'legacy_entity');
+    scaffoldProject({
+      targetDir: entityDir,
+      namespace: 'ent_ui',
+      entityId: 'ent_ui:menu',
+      backend: 'entity',
+      includeHud: false,
+    });
+    const entityCfg = loadConfig(entityDir);
+    assert.equal(entityCfg.site.backend, 'entity');
+    assert.equal(entityCfg.site.emitEntity, true);
+    const entityRes = await bakeSite(entityCfg);
+    assert.equal(entityRes.manifest.backend, 'entity');
+    assert.ok(fs.existsSync(path.join(entityCfg.rpDir, 'ui', 'chest_screen.json')));
+    assert.ok(fs.existsSync(path.join(entityCfg.rpDir, 'ui', 'pocket_containers.json')));
+    assert.equal(fs.existsSync(path.join(entityCfg.rpDir, 'ui', 'virtual_container_screen.json')), false);
+    assert.ok(fs.existsSync(path.join(entityCfg.bpDir, 'entities', 'ent_ui_menu.json')));
+    assert.ok(fs.existsSync(path.join(entityCfg.rpDir, 'entity', 'ent_ui_menu.entity.json')));
+    assert.ok(fs.existsSync(path.join(entityCfg.rpDir, 'models', 'entity', 'ent_ui_menu.geo.json')));
+    assert.ok(fs.existsSync(path.join(entityCfg.rpDir, 'render_controllers', 'ent_ui_menu.render_controllers.json')));
+    assert.ok(fs.existsSync(path.join(entityCfg.rpDir, 'textures', 'entity', 'ent_ui', 'empty.png')));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

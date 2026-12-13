@@ -1,6 +1,6 @@
 {
   "name": "bedrock-baked-ui",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "HTML/CSS/Canvas to Minecraft Bedrock JsonUI + Entity Inventory UI compiler & runtime SDK",
   "license": "MIT",
   "author": "SuperProgrammingMaster",
@@ -39,6 +39,10 @@
     "./runtime/menu": {
       "types": "./dist/runtime/menu.d.ts",
       "import": "./dist/runtime/menu.js"
+    },
+    "./runtime/virtual-container": {
+      "types": "./dist/runtime/virtual_container.d.ts",
+      "import": "./dist/runtime/virtual_container.js"
     },
     "./runtime/hud": {
       "types": "./dist/runtime/hud.d.ts",

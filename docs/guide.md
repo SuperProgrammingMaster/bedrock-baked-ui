@@ -16,19 +16,17 @@ This guide explains how `bedrock-baked-ui` works under the hood, every hard limi
    - `[data-motion]` elements hidden during static state capture (preventing frozen ghosts) and then isolated on a transparent background to capture a single 32-bit RGBA PNG paired with chained native JsonUI `offset`, `size`, `alpha`, and `wait` animations.
 3. **Emit JsonUI & Entity**:
    - `ui/<ns>.json` defines `inv_overlay`, `inv_window`, `inv_hitbox_btn`, `inv_exit_btn`, `flip_book` animations, and (if enabled) `browser_window` for `ActionFormData`.
-   - `ui/chest_screen.json` & `ui/pocket_containers.json` inject `<ns>.inv_overlay` and hide vanilla chest UI whenever `$container_title == invTitleTag`.
+   - `ui/virtual_container_screen.json` (`virtual_container_items`) for `backend: 'virtual-container'`, `ui/chest_screen.json` & `ui/pocket_containers.json` (`container_items`) for `backend: 'entity'`, or both (`vc_overlay` + `inv_overlay`) for `backend: 'auto'`, hiding vanilla container controls whenever `$container_title == invTitleTag`.
    - `ui/server_form.json` routes `ActionFormData` titles containing `routerTag` to `<ns>.browser_window`.
-   - BP `entities/<ns>_<name>.json` + RP client entity/geo/render_controller provide an invisible, zero-collision 27-slot container entity.
+   - When `site.backend` is `'entity'` or `'auto'` (`emitEntity: true`), BP `entities/<ns>_<name>.json` + RP client entity/geo/render_controller provide an invisible, zero-collision 27-slot or 54-slot container entity. With `site.backend: 'virtual-container'` (default for `baked-ui init`), no world entity files are emitted and BP `manifest.json` uses `"version": "beta"` for `@minecraft/server` and `@minecraft/server-ui`.
 
 ### Zero-Flicker Click Loop (`BakedMenuManager`)
-- When a player holds the configured trigger item (or `menu.open(player)` is called), an invisible 27-slot entity spawns slightly in front of the player's view (`spotInFront`).
-- Right-clicking (interacting) opens its chest screen, which `chest_screen.json` / `pocket_containers.json` immediately replaces with your baked fullscreen UI.
-- Clicking a button triggers `button.container_auto_place`, moving that slot's hidden `minecraft:paper` marker item into the player's inventory.
-- On the next tick, `BakedMenuManager`:
-  1. Verifies Slot 1 (`§s§XX`) first so state transitions never register as phantom clicks.
-  2. Detects the moved button slot, sweeps the marker item (re-reading slots in `playerInventoryItemChange` so rewards granted on the same click are never erased), advances `state.bakedKey`, fires `onButtonClick`, and updates container slots **in place** with zero flicker.
-- **Multiplayer ownership guard:** each menu entity belongs to exactly one player. `world.beforeEvents.playerInteractWithEntity` cancels any right-click on a menu entity by someone other than its owner (and on orphaned menu entities), so a nearby player can never open or drive your menu. Use `onForeignInteract(player, ownerName)` to show feedback when this happens.
-- If a living enemy/mob enters the player's crosshair, `BakedMenuManager` automatically parks the invisible menu entity behind the player (`pvpDodge: true`) and forwards accidental swings via `entityHitEntity`.
+- **VirtualContainer Backend (`backend: 'virtual-container'` or `'auto'` when Beta APIs are present)**:
+  - `open(player)` (or using `triggerItemId` via `world.afterEvents.itemUse`) creates an in-memory `VirtualContainer` (`size: 27 | 54`, `title: invTitleTag`) via `world.virtualContainerManager.create(...)`, pre-populates all slots, and shows it with `container.open(player)`.
+  - `world.afterEvents.virtualContainerItemChange` detects slot clicks cleanly without 1-tick entity polling, sweeps marker `minecraft:paper` items without erasing rewarded items, rescues any player item placed into a slot back into inventory (or drops via `spawnItem` if full), and updates slots **in place** with zero flicker.
+  - Automatically retries transient `PreviousScreenClosing` / `PlayerNotReady` open errors (accelerating reopen as soon as the prior `virtualContainerClose` fires) and `UserBusy` client declines without triggering premature `onClose` callbacks.
+- **Entity Inventory Backend (`backend: 'entity'` or fallback when `'auto'` runs on stable)**:
+  - Spawns an invisible container entity slightly in front of the player (`spotInFront`), guards ownership via `world.beforeEvents.playerInteractWithEntity`, polls container slots, and supports `pvpDodge` melee forwarding.
 
 ---
 

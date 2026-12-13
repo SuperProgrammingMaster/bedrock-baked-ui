@@ -2,7 +2,7 @@
 // CLI entry point for bedrock-baked-ui (`baked-ui`).
 
 import path from 'node:path';
-import type { HitboxTheme, HudChannel } from './types.js';
+import type { HitboxTheme, HudChannel, MenuBackend } from './types.js';
 import { bakeHud } from './bakers/hud.js';
 import { bakeSite } from './bakers/site.js';
 import { DEFAULT_CONFIG_FILENAME, loadConfig } from './config.js';
@@ -27,6 +27,7 @@ Options:
   --namespace <ns>                    (init) JsonUI namespace (default: my_ui)
   --entity <ns:name>                  (init) Invisible container entity ID
   --theme <gold|classic|neon|minimal> (init) Hitbox 9-slice frame theme (default: gold)
+  --backend <virtual-container|auto|entity> (init) Container backend (default: virtual-container)
   --no-hud                            (init) Skip experimental HUD template
   --force                             (init) Overwrite existing starter files
   --port <num>                        (dev) Preview server port (default: 4173)
@@ -93,6 +94,7 @@ async function main(): Promise<void> {
       namespace: typeof flags.namespace === 'string' ? flags.namespace : undefined,
       entityId: typeof flags.entity === 'string' ? flags.entity : undefined,
       theme: typeof flags.theme === 'string' ? (flags.theme as HitboxTheme) : undefined,
+      backend: typeof flags.backend === 'string' ? (flags.backend as MenuBackend) : undefined,
       includeHud: flags.hud !== false,
       force: flags.force === true,
     });

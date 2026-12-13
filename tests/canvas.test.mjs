@@ -57,6 +57,7 @@ test('live [data-canvas] (1x1 doom + 2x1 doom16), containerSize=54, glyph sheets
       namespace: 'cv_ui',
       entityId: 'cv_ui:menu',
       theme: 'neon',
+      backend: 'entity',
       includeHud: false,
     });
 
@@ -134,7 +135,13 @@ test('live [data-canvas] (1x1 doom + 2x1 doom16), containerSize=54, glyph sheets
     assert.ok(chestJson['small_chest_panel/root_panel'] && chestJson['small_chest_panel/container_gamepad_helpers']);
 
     const uiJson = JSON.parse(fs.readFileSync(path.join(config.rpDir, 'ui', 'cv_ui.json'), 'utf8'));
-    const coverControls = uiJson.inv_overlay.controls[0].host.controls[1].cover.controls;
+    const keepWrap = uiJson.inv_overlay.controls[0].vanilla_keep_wrap;
+    assert.equal(keepWrap.ignored, "($bui_title = '§b§w§n§h')");
+    assert.equal(keepWrap.controls[0].entity_ui_hide_vanilla.property_bag['#entity_ui_vanilla_visible'], true);
+    const hostCtrl = uiJson.inv_overlay.controls[1].host;
+    assert.equal(hostCtrl.ignored, "(not ($bui_title = '§b§w§n§h'))");
+    assert.equal(hostCtrl.controls[0].entity_ui_hide_vanilla.property_bag['#entity_ui_vanilla_visible'], false);
+    const coverControls = hostCtrl.controls[1].cover.controls;
     assert.equal(coverControls[1].sync_grid.maximum_grid_items, 54);
     assert.ok(coverControls[2]['window@cv_ui.inv_window']);
     assert.equal(coverControls.some((c) => Boolean(c.fit_frame)), false);
@@ -263,6 +270,7 @@ test('doom64 320x100 loreOnly 1-slot + 3-subframe cumulative hold + data-key + m
       namespace: 'pp_ui',
       entityId: 'pp_ui:cabinet',
       theme: 'neon',
+      backend: 'entity',
       includeHud: false,
     });
     const config = loadConfig(tmpDir);

@@ -3,6 +3,7 @@
 
 export type HitboxTheme = 'gold' | 'classic' | 'neon' | 'minimal';
 export type HudChannel = 'subtitle' | 'title';
+export type MenuBackend = 'virtual-container' | 'entity' | 'auto';
 export type MenuContainerSize = 27 | 54;
 export type CanvasPaletteId = 'doom' | 'doom64' | 'rgb332' | 'doom16' | 'rgb16' | 'doom32';
 export type CanvasPacking = '1x1' | '2x1' | '1x2';
@@ -231,6 +232,7 @@ export interface BakedSiteManifest {
   readonly version: number;
   readonly namespace: string;
   readonly entityId: string;
+  readonly backend?: MenuBackend;
   readonly containerSize?: MenuContainerSize;
   readonly routerTag: string;
   readonly invTitleTag: string;
@@ -348,7 +350,9 @@ export interface SiteBakeConfig {
   backdropColor?: [number, number, number];
   /** Quantize opaque PNGs to 256-color indexed PNG to shrink pack size (default: true). */
   quantize?: boolean;
-  /** Emit invisible 27-slot or 54-slot container entity files into BP & RP (default: true). */
+  /** Container UI backend: 'virtual-container' (Beta API), 'entity' (legacy), or 'auto' (default: 'auto'). */
+  backend?: MenuBackend;
+  /** Emit invisible 27-slot or 54-slot container entity files into BP & RP (defaults to false when backend === 'virtual-container', otherwise true). */
   emitEntity?: boolean;
   /** Container inventory slot count: 27 (small chest) or 54 (large chest). Default: 27. */
   containerSize?: MenuContainerSize;
@@ -412,6 +416,7 @@ export interface ResolvedSiteBakeConfig {
   theme: HitboxTheme;
   backdropColor: [number, number, number];
   quantize: boolean;
+  backend: MenuBackend;
   emitEntity: boolean;
   containerSize: MenuContainerSize;
   emitActionForm: boolean;

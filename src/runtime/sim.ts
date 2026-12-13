@@ -89,11 +89,11 @@ export function formatBarTag(spec: BakedBarSlot, percent: number): string {
 }
 
 /**
- * Builds the 27-slot container item plan for the current baked state:
+ * Builds the container item plan for the current baked state:
  * - Slot 0: empty (avoids client first-slot interference)
  * - Slot 1: state screenshot marker (`§s§XX`)
  * - Slots 2..(2+N-1): button hitbox markers (`§h§XX<label>`)
- * - Slots 26..downward: dynamic live text slots (`§9§V§r<text>`) and progress bar slots (`§b§0<0..100>`)
+ * - Slots max..downward: dynamic live text slots (`§9§V§r<text>`) and progress bar slots (`§b§0<0..100>`)
  */
 export function buildInvSlotPlan(
   manifest: BakedSiteManifest,

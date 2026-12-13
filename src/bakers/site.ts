@@ -1414,6 +1414,15 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
       };
     }
 
+    const usesVirtualUi = site.backend === 'virtual-container' || site.backend === 'auto';
+    const usesChestUi = site.backend === 'entity' || site.backend === 'auto';
+    const invCollectionName =
+      site.backend === 'virtual-container'
+        ? 'virtual_container_items'
+        : site.backend === 'auto'
+          ? '$bui_collection'
+          : 'container_items';
+
     const makeBarSteps = (b: BarRegistryEntry) => {
       const steps: Array<Record<string, unknown>> = [];
       for (let step = 1; step <= 20; step++) {
@@ -1462,7 +1471,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
               {
                 binding_name: '#hover_text',
                 binding_type: 'collection',
-                binding_collection_name: 'container_items',
+                binding_collection_name: invCollectionName,
                 binding_condition: 'always',
               },
               {
@@ -1513,7 +1522,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
     for (const cv of canvasList) {
       if (cv.subframes === 2 || cv.subframes === 3) {
         Object.assign(canvasSubAnims, compileCanvasSubframeAnimations(ns, cv.subframes));
-        Object.assign(canvasSubTemplates, buildCanvasSubframeTemplates(ns, cv, aspectPctX, texRelBase, 'container_items'));
+        Object.assign(canvasSubTemplates, buildCanvasSubframeTemplates(ns, cv, aspectPctX, texRelBase, invCollectionName));
       }
     }
     const allWidgetSlots = [...dynSlotList.map((d) => d.slot), ...barSlotList.map((b) => b.slot), ...canvasSlotNums];
@@ -1645,11 +1654,11 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
             : [{ from_button_id: 'button.menu_ok', to_button_id: 'button.container_auto_place', mapping_type: 'focused', consume_event: false }]),
         ],
         bindings: [
-          { binding_type: 'collection_details', binding_collection_name: 'container_items' },
+          { binding_type: 'collection_details', binding_collection_name: invCollectionName },
           {
             binding_name: '#hover_text',
             binding_type: 'collection',
-            binding_collection_name: 'container_items',
+            binding_collection_name: invCollectionName,
             binding_condition: 'always',
           },
           {
@@ -1684,7 +1693,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
               anchor_to: 'top_left',
               size: ['100%', '100%'],
               clips_children: false,
-              collection_name: 'container_items',
+              collection_name: invCollectionName,
               controls: [
                 {
                   slot_01_state: {
@@ -1707,7 +1716,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
                               {
                                 binding_name: '#hover_text',
                                 binding_type: 'collection',
-                                binding_collection_name: 'container_items',
+                                binding_collection_name: invCollectionName,
                                 binding_condition: 'always',
                               },
                               {
@@ -1762,7 +1771,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
                               {
                                 binding_name: '#hover_text',
                                 binding_type: 'collection',
-                                binding_collection_name: 'container_items',
+                                binding_collection_name: invCollectionName,
                                 binding_condition: 'always',
                               },
                               {
@@ -1849,7 +1858,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
                                   {
                                     binding_name: '#hover_text',
                                     binding_type: 'collection',
-                                    binding_collection_name: 'container_items',
+                                    binding_collection_name: invCollectionName,
                                     binding_condition: 'always',
                                   },
                                   {
@@ -1880,7 +1889,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
                                   {
                                     binding_name: '#hover_text',
                                     binding_type: 'collection',
-                                    binding_collection_name: 'container_items',
+                                    binding_collection_name: invCollectionName,
                                     binding_condition: 'always',
                                   },
                                   {
@@ -1944,8 +1953,8 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
                     anchor_to: 'top_left',
                     size: ['100%', '100%'],
                     clips_children: false,
-                    collection_name: 'container_items',
-                    controls: canvasList.flatMap((cv) => buildCanvasSlotControls(ns, cv, aspectPctX, 'container_items')),
+                    collection_name: invCollectionName,
+                    controls: canvasList.flatMap((cv) => buildCanvasSlotControls(ns, cv, aspectPctX, invCollectionName)),
                   },
                 },
               ]
@@ -1958,7 +1967,24 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
         size: ['100%', '100%'],
         layer: 1,
         $bui_title: '$container_title',
+        ...(site.backend === 'auto' ? { '$bui_collection|default': 'container_items' } : {}),
         controls: [
+          {
+            vanilla_keep_wrap: {
+              type: 'panel',
+              size: [0, 0],
+              ignored: `($bui_title = '${site.invTitleTag}')`,
+              controls: [
+                {
+                  entity_ui_hide_vanilla: {
+                    type: 'panel',
+                    size: [0, 0],
+                    property_bag: { '#entity_ui_vanilla_visible': true },
+                  },
+                },
+              ],
+            },
+          },
           {
             host: {
               type: 'panel',
@@ -1990,11 +2016,11 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
                       {
                         sync_grid: {
                           type: 'grid',
-                          size: site.containerSize > 27 ? [162, 108] : [162, 54],
+                          size: [162, Math.max(1, Math.ceil(site.containerSize / 9)) * 18],
                           layer: 1,
                           grid_rescaling_type: 'horizontal',
                           maximum_grid_items: site.containerSize,
-                          collection_name: 'container_items',
+                          collection_name: invCollectionName,
                           grid_item_template: `${ns}.empty_cell`,
                         },
                       },
@@ -2007,6 +2033,13 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
           },
         ],
       },
+      ...(site.backend === 'auto'
+        ? {
+            [`vc_overlay@${ns}.inv_overlay`]: {
+              $bui_collection: 'virtual_container_items',
+            },
+          }
+        : {}),
     };
 
     if (site.emitActionForm) {
@@ -2211,21 +2244,17 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
       },
       'small_chest_panel/root_panel': { modifications: [hideVanillaMod] },
       'small_chest_panel/container_gamepad_helpers': { modifications: [hideVanillaMod] },
-      ...(site.containerSize > 27
-        ? {
-            large_chest_panel: {
-              modifications: [
-                {
-                  array_name: 'controls',
-                  operation: 'insert_back',
-                  value: [{ [`${ns}_overlay@${ns}.inv_overlay`]: {} }],
-                },
-              ],
-            },
-            'large_chest_panel/root_panel': { modifications: [hideVanillaMod] },
-            'large_chest_panel/container_gamepad_helpers': { modifications: [hideVanillaMod] },
-          }
-        : {}),
+      large_chest_panel: {
+        modifications: [
+          {
+            array_name: 'controls',
+            operation: 'insert_back',
+            value: [{ [`${ns}_overlay@${ns}.inv_overlay`]: {} }],
+          },
+        ],
+      },
+      'large_chest_panel/root_panel': { modifications: [hideVanillaMod] },
+      'large_chest_panel/container_gamepad_helpers': { modifications: [hideVanillaMod] },
     };
 
     const pocketContainersJson = {
@@ -2244,6 +2273,49 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
       half_screen: { modifications: [hideVanillaMod] },
     };
 
+    const vcOverlayCtrl = site.backend === 'auto' ? 'vc_overlay' : 'inv_overlay';
+    const virtualContainerScreenJson: Record<string, unknown> = {
+      namespace: 'virtual_container',
+      desktop_panel: {
+        modifications: [
+          {
+            array_name: 'controls',
+            operation: 'insert_back',
+            value: [{ [`${ns}_overlay@${ns}.${vcOverlayCtrl}`]: {} }],
+          },
+        ],
+      },
+      'desktop_panel/root_panel': { modifications: [hideVanillaMod] },
+      'desktop_panel/container_gamepad_helpers': { modifications: [hideVanillaMod] },
+      pocket_panel: {
+        modifications: [
+          {
+            array_name: 'controls',
+            operation: 'insert_back',
+            value: [{ [`${ns}_overlay@${ns}.${vcOverlayCtrl}`]: {} }],
+          },
+        ],
+      },
+      'pocket_panel/container_gamepad_helpers': { modifications: [hideVanillaMod] },
+      'pocket_panel/header': { modifications: [hideVanillaMod] },
+      'pocket_panel/bg': { modifications: [hideVanillaMod] },
+      'pocket_panel/inventory': { modifications: [hideVanillaMod] },
+      'pocket_panel/container': { modifications: [hideVanillaMod] },
+    };
+
+    const removeOwnedUiScreen = (fileName: string, markers: readonly string[]) => {
+      const p = path.join(uiOutDir, fileName);
+      if (!fs.existsSync(p)) return;
+      try {
+        const raw = fs.readFileSync(p, 'utf8');
+        if (markers.some((m) => raw.includes(m))) {
+          fs.unlinkSync(p);
+        }
+      } catch {
+        // Ignore cleanup errors for stale generated UI files
+      }
+    };
+
     const uiDefsPath = path.join(uiOutDir, '_ui_defs.json');
     const existingDefs: string[] = fs.existsSync(uiDefsPath)
       ? (JSON.parse(fs.readFileSync(uiDefsPath, 'utf8')).ui_defs ?? [])
@@ -2253,8 +2325,21 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
     );
 
     fs.writeFileSync(uiDefsPath, JSON.stringify({ ui_defs: mergedDefs }, null, 2) + '\n');
-    fs.writeFileSync(path.join(uiOutDir, 'chest_screen.json'), JSON.stringify(chestScreenJson, null, 2) + '\n');
-    fs.writeFileSync(path.join(uiOutDir, 'pocket_containers.json'), JSON.stringify(pocketContainersJson, null, 2) + '\n');
+    if (usesChestUi) {
+      fs.writeFileSync(path.join(uiOutDir, 'chest_screen.json'), JSON.stringify(chestScreenJson, null, 2) + '\n');
+      fs.writeFileSync(path.join(uiOutDir, 'pocket_containers.json'), JSON.stringify(pocketContainersJson, null, 2) + '\n');
+    } else {
+      removeOwnedUiScreen('chest_screen.json', [`${ns}.inv_overlay`]);
+      removeOwnedUiScreen('pocket_containers.json', [`${ns}.inv_overlay`]);
+    }
+    if (usesVirtualUi) {
+      fs.writeFileSync(
+        path.join(uiOutDir, 'virtual_container_screen.json'),
+        JSON.stringify(virtualContainerScreenJson, null, 2) + '\n',
+      );
+    } else {
+      removeOwnedUiScreen('virtual_container_screen.json', [`${ns}.inv_overlay`, `${ns}.vc_overlay`]);
+    }
     fs.writeFileSync(path.join(uiOutDir, `${ns}.json`), JSON.stringify(uiJson, null, 2) + '\n');
 
     const statesMap: Record<string, BakedState> = {};
@@ -2338,6 +2423,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
       version: 1,
       namespace: ns,
       entityId,
+      backend: site.backend,
       containerSize: site.containerSize,
       routerTag: site.routerTag,
       invTitleTag: site.invTitleTag,
