@@ -17,15 +17,25 @@ import type {
   BakedCanvasSpec,
   BakedCanvasTile,
   BakedDynSlot,
+  BakedModelPlacement,
   BakedMotionSpec,
   BakedSiteManifest,
   BakedState,
   BarDirection,
   CanvasPacking,
   CanvasPaletteId,
+  HitboxTheme,
+  ModelLookMode,
+  ModelRendererKind,
   ResolvedBakedUiConfig,
   SiteBakeResult,
 } from '../types.js';
+import {
+  buildModelControl,
+  resolveModelLookMode,
+  resolveModelRendererKind,
+  writePlayerModelHijackFiles,
+} from '../core/models.js';
 import { findBrowser, launchCdp } from '../core/browser.js';
 import {
   buildCanvasSlotControls,
@@ -126,6 +136,26 @@ interface RawCanvas {
   subframes: 1 | 2 | 3;
   maxGlyphsPerLine: number | undefined;
   maxLinesPerSlot: number | undefined;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+interface RawModel {
+  modelId: string;
+  renderer: ModelRendererKind;
+  look: ModelLookMode;
+  scale: number;
+  offsetX: string;
+  offsetY: string;
+  rotY: number | null;
+  rotX: number | null;
+  skinIdx: number | null;
+  entityId: string | null;
+  defaultGeo: string | null;
+  layer: number;
+  clip: boolean;
   x: number;
   y: number;
   w: number;
@@ -272,6 +302,7 @@ interface BarRegistryEntry {
 interface InternalState extends BakedState {
   stateAnims: Array<{ animKey: string; xPct: string; yPct: string; wPct: string; hPct: string }>;
   stateMotions: Array<{ motionKey: string; xPct: string; yPct: string; wPct: string; hPct: string; layer: number }>;
+  stateModels: BakedModelPlacement[];
 }
 
 const BAR_TAG_PREFIX = '§b§';
@@ -355,6 +386,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
     const dynRegistry = new Map<string, DynRegistryEntry>();
     const barRegistry = new Map<string, BarRegistryEntry>();
     const canvasRegistry = new Map<string, BakedCanvasSpec>();
+    const modelRegistry = new Map<string, BakedModelPlacement>();
     let nextWidgetSlot = site.containerSize - 1;
     let nextCanvasTagIdx = 0;
 
@@ -424,6 +456,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
         dyns: RawDyn[];
         bars: RawBar[];
         canvases: RawCanvas[];
+        models: RawModel[];
       }>(`
         (async () => {
           window.__BAKE__.setStateKey(${JSON.stringify(stateKey)});
@@ -563,16 +596,49 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
               h: Math.round(r.height),
             };
           }).filter(c => c.canvasId && c.w > 8 && c.h > 8);
-          return { meta, hits, anims, motions, dyns, bars, canvases };
+          const models = [...document.querySelectorAll('[data-model]')].map(el => {
+            const r = el.getBoundingClientRect();
+            const modelId = (el.getAttribute('data-model') || 'model').replace(/[^a-z0-9_]/gi, '_');
+            const scaleRaw = parseFloat(el.getAttribute('data-model-scale') || '0.82');
+            const rotYAttr = el.getAttribute('data-model-rot-y');
+            const rotXAttr = el.getAttribute('data-model-rot-x');
+            const skinIdxAttr = el.getAttribute('data-model-skin-idx');
+            const layerRaw = parseInt(el.getAttribute('data-model-layer') || '7', 10);
+            const clipAttr = el.getAttribute('data-model-clip');
+            return {
+              modelId,
+              renderer: (el.getAttribute('data-model-renderer') || 'player').toLowerCase(),
+              look: (el.getAttribute('data-model-look') || 'cursor').toLowerCase(),
+              scale: Number.isFinite(scaleRaw) ? scaleRaw : 0.82,
+              offsetX: el.getAttribute('data-model-offset-x') || '0%',
+              offsetY: el.getAttribute('data-model-offset-y') || '-18%',
+              rotY: rotYAttr !== null && rotYAttr !== '' && !Number.isNaN(Number(rotYAttr)) ? Number(rotYAttr) : null,
+              rotX: rotXAttr !== null && rotXAttr !== '' && !Number.isNaN(Number(rotXAttr)) ? Number(rotXAttr) : null,
+              skinIdx: skinIdxAttr !== null && skinIdxAttr !== '' && !Number.isNaN(Number(skinIdxAttr)) ? parseInt(skinIdxAttr, 10) : null,
+              entityId: el.getAttribute('data-model-entity-id') || null,
+              defaultGeo: el.getAttribute('data-model-geo') || null,
+              layer: Number.isFinite(layerRaw) ? layerRaw : 7,
+              clip: clipAttr === null ? true : (clipAttr !== '0' && clipAttr !== 'false'),
+              x: Math.max(0, Math.round(r.left)),
+              y: Math.max(0, Math.round(r.top)),
+              w: Math.round(r.width),
+              h: Math.round(r.height),
+            };
+          }).filter(m => m.modelId && m.w > 4 && m.h > 4);
+          return { meta, hits, anims, motions, dyns, bars, canvases, models };
         })()
       `);
 
-      // Hide [data-motion], [data-bar] & [data-canvas] elements during static background capture so no ghost remains
-      const hasHiddenStatic = info.motions.length > 0 || info.bars.length > 0 || info.canvases.length > 0;
+      // Hide [data-motion], [data-bar], [data-canvas] & [data-model] during static background capture
+      const hasHiddenStatic =
+        info.motions.length > 0 ||
+        info.bars.length > 0 ||
+        info.canvases.length > 0 ||
+        info.models.length > 0;
       if (hasHiddenStatic) {
         await cdp.evalJs(`
           (async () => {
-            for (const el of document.querySelectorAll('[data-motion],[data-bar],[data-canvas]')) {
+            for (const el of document.querySelectorAll('[data-motion],[data-bar],[data-canvas],[data-model]')) {
               el.setAttribute('data-bui-prev-vis', el.style.visibility || '');
               el.style.visibility = 'hidden';
             }
@@ -584,7 +650,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
       if (hasHiddenStatic) {
         await cdp.evalJs(`
           (() => {
-            for (const el of document.querySelectorAll('[data-motion],[data-bar],[data-canvas]')) {
+            for (const el of document.querySelectorAll('[data-motion],[data-bar],[data-canvas],[data-model]')) {
               el.style.visibility = el.getAttribute('data-bui-prev-vis') || '';
               el.removeAttribute('data-bui-prev-vis');
             }
@@ -978,6 +1044,49 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
         }
       }
 
+      const stateModels: BakedModelPlacement[] = [];
+      let stateDefaultModel: string | undefined;
+      for (const m of info.models) {
+        const xPct = pct(m.x, viewW);
+        const yPct = pct(m.y, viewH);
+        const wPct = pct(m.w, viewW);
+        const hPct = pct(m.h, viewH);
+        const renderer = resolveModelRendererKind(m.renderer);
+        const look = resolveModelLookMode(m.look);
+        const key = `${m.modelId}_${renderer}_${look}_${m.scale}_${m.offsetX}_${m.offsetY}_${m.rotY ?? ''}_${m.rotX ?? ''}_${m.skinIdx ?? ''}_${m.entityId ?? ''}_${xPct}_${yPct}_${wPct}_${hPct}`;
+        let reg = modelRegistry.get(key);
+        if (!reg) {
+          reg = {
+            modelId: m.modelId,
+            renderer,
+            look,
+            scale: round2(m.scale),
+            offsetX: m.offsetX,
+            offsetY: m.offsetY,
+            ...(m.rotY !== null ? { rotY: m.rotY } : {}),
+            ...(m.rotX !== null ? { rotX: m.rotX } : {}),
+            ...(m.skinIdx !== null ? { skinIdx: m.skinIdx } : {}),
+            ...(m.entityId ? { entityId: m.entityId } : {}),
+            ...(m.defaultGeo ? { defaultGeo: m.defaultGeo } : {}),
+            layer: m.layer,
+            clip: m.clip,
+            xPct,
+            yPct,
+            wPct,
+            hPct,
+            states: [],
+          };
+          modelRegistry.set(key, reg);
+        }
+        if (!reg.states.includes(stateKey)) {
+          (reg.states as string[]).push(stateKey);
+        }
+        if (!stateDefaultModel && m.defaultGeo) {
+          stateDefaultModel = m.defaultGeo;
+        }
+        stateModels.push(reg);
+      }
+
       const buttons: BakedButton[] = [];
       for (const h of info.hits) {
         const bx = Math.max(0, Math.min(canvasW - 4, Math.round(h.x / sourceScale)));
@@ -1072,8 +1181,10 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
         dynSlots,
         barSlots,
         ...(canvasSlots.length > 0 ? { canvasSlots } : {}),
+        ...(stateDefaultModel ? { defaultModel: stateDefaultModel } : {}),
         stateAnims,
         stateMotions,
+        stateModels,
       });
     }
 
@@ -1392,6 +1503,9 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
         });
       });
 
+    const makeStateModels = (stateModels: InternalState['stateModels']) =>
+      stateModels.map((m, mi) => buildModelControl(m, `model_${mi}`));
+
     const isOneShotMotion = (m: { motionKey: string }): boolean => {
       const sp = motionSprites.get(m.motionKey);
       return Boolean(sp && (sp.offsetOneShot || sp.sizeOneShot || sp.alphaOneShot));
@@ -1525,7 +1639,11 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
         Object.assign(canvasSubTemplates, buildCanvasSubframeTemplates(ns, cv, aspectPctX, texRelBase, invCollectionName));
       }
     }
-    const allWidgetSlots = [...dynSlotList.map((d) => d.slot), ...barSlotList.map((b) => b.slot), ...canvasSlotNums];
+    const allWidgetSlots = [
+      ...dynSlotList.map((d) => d.slot),
+      ...barSlotList.map((b) => b.slot),
+      ...canvasSlotNums,
+    ];
     const minWidgetSlot = allWidgetSlots.length > 0 ? Math.min(...allWidgetSlots) : site.containerSize;
 
     interface InvSlotButton {
@@ -1743,6 +1861,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
                                   ]),
                               ...makeStateAnims(s.stateAnims),
                               ...makeStateMotions(loopMotions),
+                              ...makeStateModels(s.stateModels),
                             ],
                           },
                         },
@@ -2177,6 +2296,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
                 },
                 ...makeStateAnims(s.stateAnims),
                 ...makeStateMotions(s.stateMotions),
+                ...makeStateModels(s.stateModels),
               ],
             },
           })),
@@ -2342,9 +2462,22 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
     }
     fs.writeFileSync(path.join(uiOutDir, `${ns}.json`), JSON.stringify(uiJson, null, 2) + '\n');
 
+    const customModels = writePlayerModelHijackFiles({
+      namespace: ns,
+      rpDir,
+      bpDir,
+      models: site.models,
+      modelPropertyId: site.modelPropertyId,
+    });
+
     const statesMap: Record<string, BakedState> = {};
     for (const s of statesArr) {
-      const { stateAnims: _discardAnims, stateMotions: _discardMotions, ...pubState } = s;
+      const {
+        stateAnims: _discardAnims,
+        stateMotions: _discardMotions,
+        stateModels: _discardModels,
+        ...pubState
+      } = s;
       statesMap[s.key] = pubState;
     }
 
@@ -2419,6 +2552,8 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
       canvasesMap[c.canvasId] = c;
     }
 
+    const modelsArr = [...modelRegistry.values()];
+
     const manifest: BakedSiteManifest = {
       version: 1,
       namespace: ns,
@@ -2440,10 +2575,13 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
       barCount: barSlotList.length,
       canvasCount: canvasList.length,
       canvasSlotCount: canvasSlotNums.length,
+      modelCount: modelsArr.length,
+      ...(customModels.length > 0 ? { modelPropertyId: site.modelPropertyId, customModels } : {}),
       animations: animationsMap,
       motions: motionsMap,
       bars: barsMap,
       canvases: canvasesMap,
+      ...(modelsArr.length > 0 ? { models: modelsArr } : {}),
       states: statesMap,
     };
     fs.writeFileSync(site.manifestOut, JSON.stringify(manifest, null, 2) + '\n');
@@ -2493,6 +2631,7 @@ export async function bakeSite(config: ResolvedBakedUiConfig): Promise<SiteBakeR
       barCount: barSlotList.length,
       canvasCount: canvasList.length,
       canvasSlotCount: canvasSlotNums.length,
+      modelCount: modelsArr.length,
       totalBytes,
     };
   } finally {

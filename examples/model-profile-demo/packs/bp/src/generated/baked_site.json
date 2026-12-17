@@ -1,0 +1,370 @@
+{
+  "version": 1,
+  "namespace": "mp_demo",
+  "entityId": "mp_demo:menu",
+  "backend": "virtual-container",
+  "containerSize": 27,
+  "routerTag": "§w§b",
+  "invTitleTag": "§b§w§n§h",
+  "viewport": [
+    528,
+    297
+  ],
+  "sourceScale": 2,
+  "texScale": 2,
+  "initialState": "player",
+  "hitboxCount": 11,
+  "hitFxCount": 11,
+  "stateCount": 2,
+  "animCount": 0,
+  "motionCount": 0,
+  "dynCount": 3,
+  "barCount": 0,
+  "canvasCount": 0,
+  "canvasSlotCount": 0,
+  "modelCount": 3,
+  "modelPropertyId": "mp_demo:ui_model",
+  "customModels": [
+    {
+      "id": "creeper",
+      "index": 1,
+      "geometry": "geometry.creeper",
+      "texture": "textures/entity/creeper/creeper",
+      "material": "entity_alphatest",
+      "scale": 1
+    },
+    {
+      "id": "zombie",
+      "index": 2,
+      "geometry": "geometry.zombie.v1.8",
+      "texture": "textures/entity/zombie/zombie",
+      "material": "entity_alphatest",
+      "scale": 1
+    },
+    {
+      "id": "iron_golem",
+      "index": 3,
+      "geometry": "geometry.irongolem",
+      "texture": "textures/entity/iron_golem",
+      "material": "entity_alphatest",
+      "scale": 1
+    },
+    {
+      "id": "crystal_drone",
+      "index": 4,
+      "geometry": "geometry.mp_demo_crystal_drone",
+      "texture": "textures/entity/mp_demo_crystal_drone",
+      "material": "entity_alphatest",
+      "scale": 1
+    }
+  ],
+  "animations": {},
+  "motions": {},
+  "bars": {},
+  "canvases": {},
+  "models": [
+    {
+      "modelId": "hero_cursor",
+      "renderer": "player",
+      "look": "cursor",
+      "scale": 1.05,
+      "offsetX": "0%",
+      "offsetY": "-18%",
+      "layer": 7,
+      "clip": true,
+      "xPct": "27.367%",
+      "yPct": "31.987%",
+      "wPct": "30.303%",
+      "hPct": "41.751%",
+      "states": [
+        "player"
+      ]
+    },
+    {
+      "modelId": "hero_spin",
+      "renderer": "player",
+      "look": "auto",
+      "scale": 1.05,
+      "offsetX": "0%",
+      "offsetY": "-18%",
+      "layer": 7,
+      "clip": true,
+      "xPct": "64.299%",
+      "yPct": "31.987%",
+      "wPct": "30.303%",
+      "hPct": "41.751%",
+      "states": [
+        "player"
+      ]
+    },
+    {
+      "modelId": "mob_stage",
+      "renderer": "player",
+      "look": "auto",
+      "scale": 1.05,
+      "offsetX": "0%",
+      "offsetY": "-18%",
+      "layer": 7,
+      "clip": true,
+      "xPct": "27.367%",
+      "yPct": "31.313%",
+      "wPct": "32.197%",
+      "hPct": "46.465%",
+      "states": [
+        "mobs"
+      ]
+    }
+  ],
+  "states": {
+    "player": {
+      "key": "player",
+      "index": 0,
+      "tag": "§s§0§0",
+      "texture": "textures/ui/mp_demo/s_00_player",
+      "texturePng": "textures/ui/mp_demo/s_00_player.png",
+      "url": "baked://player",
+      "title": "3D Model Demo · PLAYER",
+      "buttons": [
+        {
+          "hitId": "close",
+          "hitTag": "§h§0§0",
+          "label": "닫기",
+          "x": 494,
+          "y": 13,
+          "w": 20,
+          "h": 19,
+          "xPct": "93.561%",
+          "yPct": "4.377%",
+          "wPct": "3.788%",
+          "hPct": "6.397%",
+          "nextState": "player",
+          "special": null,
+          "hitFxHover": "textures/ui/mp_demo/hitfx_player_close_hover.png",
+          "hitFxPress": "textures/ui/mp_demo/hitfx_player_close_hover.png"
+        },
+        {
+          "hitId": "nav_player",
+          "hitTag": "§h§0§1",
+          "label": "멀티 3D 플레이어",
+          "x": 16,
+          "y": 66,
+          "w": 92,
+          "h": 23,
+          "xPct": "3.03%",
+          "yPct": "22.222%",
+          "wPct": "17.424%",
+          "hPct": "7.744%",
+          "nextState": "player",
+          "special": null,
+          "hitFxHover": "textures/ui/mp_demo/hitfx_player_nav_player_hover.png",
+          "hitFxPress": "textures/ui/mp_demo/hitfx_player_nav_player_hover.png"
+        },
+        {
+          "hitId": "nav_mobs",
+          "hitTag": "§h§0§2",
+          "label": "몹 / 커스텀 Geo",
+          "x": 16,
+          "y": 94,
+          "w": 92,
+          "h": 23,
+          "xPct": "3.03%",
+          "yPct": "31.65%",
+          "wPct": "17.424%",
+          "hPct": "7.744%",
+          "nextState": "mobs",
+          "special": null,
+          "hitFxHover": "textures/ui/mp_demo/hitfx_player_nav_mobs_hover.png",
+          "hitFxPress": "textures/ui/mp_demo/hitfx_player_nav_mobs_hover.png"
+        }
+      ],
+      "dynSlots": [
+        {
+          "slot": 26,
+          "dynId": "header_status",
+          "maskTag": "§9§0",
+          "tone": "main"
+        },
+        {
+          "slot": 25,
+          "dynId": "footer_log",
+          "maskTag": "§9§0",
+          "tone": "main"
+        }
+      ],
+      "barSlots": []
+    },
+    "mobs": {
+      "key": "mobs",
+      "index": 1,
+      "tag": "§s§0§1",
+      "texture": "textures/ui/mp_demo/s_01_mobs",
+      "texturePng": "textures/ui/mp_demo/s_01_mobs.png",
+      "url": "baked://mobs",
+      "title": "3D Model Demo · MOBS",
+      "buttons": [
+        {
+          "hitId": "close",
+          "hitTag": "§h§0§3",
+          "label": "닫기",
+          "x": 494,
+          "y": 13,
+          "w": 20,
+          "h": 19,
+          "xPct": "93.561%",
+          "yPct": "4.377%",
+          "wPct": "3.788%",
+          "hPct": "6.397%",
+          "nextState": "mobs",
+          "special": null,
+          "hitFxHover": "textures/ui/mp_demo/hitfx_mobs_close_hover.png",
+          "hitFxPress": "textures/ui/mp_demo/hitfx_mobs_close_hover.png"
+        },
+        {
+          "hitId": "nav_player",
+          "hitTag": "§h§0§4",
+          "label": "멀티 3D 플레이어",
+          "x": 16,
+          "y": 66,
+          "w": 92,
+          "h": 23,
+          "xPct": "3.03%",
+          "yPct": "22.222%",
+          "wPct": "17.424%",
+          "hPct": "7.744%",
+          "nextState": "player",
+          "special": null,
+          "hitFxHover": "textures/ui/mp_demo/hitfx_mobs_nav_player_hover.png",
+          "hitFxPress": "textures/ui/mp_demo/hitfx_mobs_nav_player_hover.png"
+        },
+        {
+          "hitId": "nav_mobs",
+          "hitTag": "§h§0§5",
+          "label": "몹 / 커스텀 Geo",
+          "x": 16,
+          "y": 94,
+          "w": 92,
+          "h": 23,
+          "xPct": "3.03%",
+          "yPct": "31.65%",
+          "wPct": "17.424%",
+          "hPct": "7.744%",
+          "nextState": "mobs",
+          "special": null,
+          "hitFxHover": "textures/ui/mp_demo/hitfx_mobs_nav_mobs_hover.png",
+          "hitFxPress": "textures/ui/mp_demo/hitfx_mobs_nav_mobs_hover.png"
+        },
+        {
+          "hitId": "model_player",
+          "hitTag": "§h§0§6",
+          "label": "플레이어 기본",
+          "x": 336,
+          "y": 72,
+          "w": 175,
+          "h": 28,
+          "xPct": "63.636%",
+          "yPct": "24.242%",
+          "wPct": "33.144%",
+          "hPct": "9.428%",
+          "nextState": "mobs",
+          "special": null,
+          "hitFxHover": "textures/ui/mp_demo/hitfx_mobs_model_player_hover.png",
+          "hitFxPress": "textures/ui/mp_demo/hitfx_mobs_model_player_press.png",
+          "sound": "random.click"
+        },
+        {
+          "hitId": "model_creeper",
+          "hitTag": "§h§0§7",
+          "label": "크리퍼",
+          "x": 336,
+          "y": 105,
+          "w": 175,
+          "h": 28,
+          "xPct": "63.636%",
+          "yPct": "35.354%",
+          "wPct": "33.144%",
+          "hPct": "9.428%",
+          "nextState": "mobs",
+          "special": null,
+          "hitFxHover": "textures/ui/mp_demo/hitfx_mobs_model_creeper_hover.png",
+          "hitFxPress": "textures/ui/mp_demo/hitfx_mobs_model_creeper_press.png",
+          "sound": "random.orb"
+        },
+        {
+          "hitId": "model_zombie",
+          "hitTag": "§h§0§8",
+          "label": "좀비",
+          "x": 336,
+          "y": 138,
+          "w": 175,
+          "h": 28,
+          "xPct": "63.636%",
+          "yPct": "46.465%",
+          "wPct": "33.144%",
+          "hPct": "9.428%",
+          "nextState": "mobs",
+          "special": null,
+          "hitFxHover": "textures/ui/mp_demo/hitfx_mobs_model_zombie_hover.png",
+          "hitFxPress": "textures/ui/mp_demo/hitfx_mobs_model_zombie_press.png",
+          "sound": "random.orb"
+        },
+        {
+          "hitId": "model_iron_golem",
+          "hitTag": "§h§0§9",
+          "label": "철 골렘",
+          "x": 336,
+          "y": 171,
+          "w": 175,
+          "h": 28,
+          "xPct": "63.636%",
+          "yPct": "57.576%",
+          "wPct": "33.144%",
+          "hPct": "9.428%",
+          "nextState": "mobs",
+          "special": null,
+          "hitFxHover": "textures/ui/mp_demo/hitfx_mobs_model_iron_golem_hover.png",
+          "hitFxPress": "textures/ui/mp_demo/hitfx_mobs_model_iron_golem_press.png",
+          "sound": "random.orb"
+        },
+        {
+          "hitId": "model_crystal_drone",
+          "hitTag": "§h§1§0",
+          "label": "크리스탈 드론",
+          "x": 336,
+          "y": 204,
+          "w": 175,
+          "h": 33,
+          "xPct": "63.636%",
+          "yPct": "68.687%",
+          "wPct": "33.144%",
+          "hPct": "11.111%",
+          "nextState": "mobs",
+          "special": null,
+          "hitFxHover": "textures/ui/mp_demo/hitfx_mobs_model_crystal_drone_hover.png",
+          "hitFxPress": "textures/ui/mp_demo/hitfx_mobs_model_crystal_drone_press.png",
+          "sound": "random.levelup"
+        }
+      ],
+      "dynSlots": [
+        {
+          "slot": 26,
+          "dynId": "header_status",
+          "maskTag": "§9§0",
+          "tone": "main"
+        },
+        {
+          "slot": 25,
+          "dynId": "footer_log",
+          "maskTag": "§9§0",
+          "tone": "main"
+        },
+        {
+          "slot": 24,
+          "dynId": "active_model",
+          "maskTag": "§9§0",
+          "tone": "main"
+        }
+      ],
+      "barSlots": []
+    }
+  }
+}

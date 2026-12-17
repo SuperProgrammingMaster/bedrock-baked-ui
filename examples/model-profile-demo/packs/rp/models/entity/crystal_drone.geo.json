@@ -1,0 +1,60 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.mp_demo_crystal_drone",
+        "texture_width": 64,
+        "texture_height": 64,
+        "visible_bounds_width": 2.5,
+        "visible_bounds_height": 2.5,
+        "visible_bounds_offset": [0, 1.1, 0]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [0, 0, 0]
+        },
+        {
+          "name": "core",
+          "parent": "root",
+          "pivot": [0, 18, 0],
+          "cubes": [
+            { "origin": [-5, 13, -5], "size": [10, 10, 10], "uv": [0, 0] },
+            { "origin": [-3, 23, -3], "size": [6, 4, 6], "uv": [0, 20] },
+            { "origin": [-3, 9, -3], "size": [6, 4, 6], "uv": [24, 20] }
+          ]
+        },
+        {
+          "name": "halo",
+          "parent": "core",
+          "pivot": [0, 29, 0],
+          "cubes": [
+            { "origin": [-6, 28, -6], "size": [12, 2, 2], "uv": [0, 32] },
+            { "origin": [-6, 28, 4], "size": [12, 2, 2], "uv": [0, 36] },
+            { "origin": [-6, 28, -4], "size": [2, 2, 8], "uv": [28, 32] },
+            { "origin": [4, 28, -4], "size": [2, 2, 8], "uv": [28, 42] }
+          ]
+        },
+        {
+          "name": "left_wing",
+          "parent": "core",
+          "pivot": [7, 18, 0],
+          "rotation": [0, 0, -15],
+          "cubes": [
+            { "origin": [7, 12, -2], "size": [3, 12, 4], "uv": [40, 0] }
+          ]
+        },
+        {
+          "name": "right_wing",
+          "parent": "core",
+          "pivot": [-7, 18, 0],
+          "rotation": [0, 0, 15],
+          "cubes": [
+            { "origin": [-10, 12, -2], "size": [3, 12, 4], "uv": [40, 16] }
+          ]
+        }
+      ]
+    }
+  ]
+}

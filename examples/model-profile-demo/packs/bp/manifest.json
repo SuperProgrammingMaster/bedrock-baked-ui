@@ -1,0 +1,38 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "3D 모델 & 프로필 아이콘 데모 (BP)",
+    "description": "3D 플레이어/몹/커스텀 Geo 렌더링 테스트용 샘플 팩",
+    "uuid": "d7e8f1a0-2b3c-4d5e-8f90-1a2b3c4d5e01",
+    "version": [1, 0, 6],
+    "min_engine_version": [1, 21, 90]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "d7e8f1a0-2b3c-4d5e-8f90-1a2b3c4d5e02",
+      "version": [1, 0, 6]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "entry": "scripts/main.js",
+      "uuid": "d7e8f1a0-2b3c-4d5e-8f90-1a2b3c4d5e03",
+      "version": [1, 0, 6]
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "beta"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "beta"
+    },
+    {
+      "uuid": "e8f9a2b1-3c4d-4e5f-90a1-2b3c4d5e6f10",
+      "version": [1, 0, 6]
+    }
+  ]
+}

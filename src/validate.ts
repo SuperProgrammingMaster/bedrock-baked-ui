@@ -18,6 +18,7 @@ export function validateSiteBake(config: ResolvedBakedUiConfig): ValidationResul
     barCount: 0,
     canvasCount: 0,
     canvasSlotCount: 0,
+    modelCount: 0,
     animCount: 0,
     motionCount: 0,
     maxButtonsPerState: 0,
@@ -86,9 +87,13 @@ export function validateSiteBake(config: ResolvedBakedUiConfig): ValidationResul
     }
   }
   stats.canvasSlotCount = manifest.canvasSlotCount ?? uniqueCanvasSlots.size;
+  stats.modelCount = manifest.modelCount ?? manifest.models?.length ?? 0;
   stats.animCount = manifest.animCount ?? Object.keys(manifest.animations ?? {}).length;
   stats.motionCount = manifest.motionCount ?? Object.keys(manifest.motions ?? {}).length;
-  stats.maxSlotBudget = Math.max(0, maxUsableSlots - stats.dynCount - stats.barCount - stats.canvasSlotCount);
+  stats.maxSlotBudget = Math.max(
+    0,
+    maxUsableSlots - stats.dynCount - stats.barCount - stats.canvasSlotCount,
+  );
 
   if (stats.stateCount <= 0) {
     issues.push({ level: 'error', code: 'NO_STATES', message: 'Manifest contains 0 states.' });
@@ -365,6 +370,33 @@ export function validateSiteBake(config: ResolvedBakedUiConfig): ValidationResul
           }
         }
       }
+    }
+  }
+
+  if (manifest.customModels && manifest.customModels.length > 0) {
+    const rpPlayerPath = path.join(rpDir, 'entity', 'player.entity.json');
+    const rpRcPath = path.join(rpDir, 'render_controllers', `${ns}_ui_models.render_controllers.json`);
+    const bpPlayerPath = path.join(config.bpDir, 'entities', 'player.json');
+    if (!fs.existsSync(rpPlayerPath)) {
+      issues.push({
+        level: 'error',
+        code: 'MISSING_PLAYER_CLIENT_ENTITY',
+        message: `Missing RP player entity override required for custom 3D models: ${rpPlayerPath}`,
+      });
+    }
+    if (!fs.existsSync(rpRcPath)) {
+      issues.push({
+        level: 'error',
+        code: 'MISSING_MODEL_RENDER_CONTROLLER',
+        message: `Missing RP model hijack render controller: ${rpRcPath}`,
+      });
+    }
+    if (!fs.existsSync(bpPlayerPath)) {
+      issues.push({
+        level: 'error',
+        code: 'MISSING_PLAYER_BP_ENTITY',
+        message: `Missing BP player entity property file required for custom 3D models: ${bpPlayerPath}`,
+      });
     }
   }
 

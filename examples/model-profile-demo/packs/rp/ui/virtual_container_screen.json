@@ -1,0 +1,148 @@
+{
+  "namespace": "virtual_container",
+  "desktop_panel": {
+    "modifications": [
+      {
+        "array_name": "controls",
+        "operation": "insert_back",
+        "value": [
+          {
+            "mp_demo_overlay@mp_demo.inv_overlay": {}
+          }
+        ]
+      }
+    ]
+  },
+  "desktop_panel/root_panel": {
+    "modifications": [
+      {
+        "array_name": "bindings",
+        "operation": "insert_back",
+        "value": [
+          {
+            "binding_type": "view",
+            "source_control_name": "entity_ui_hide_vanilla",
+            "source_property_name": "#entity_ui_vanilla_visible",
+            "target_property_name": "#visible",
+            "binding_condition": "always"
+          }
+        ]
+      }
+    ]
+  },
+  "desktop_panel/container_gamepad_helpers": {
+    "modifications": [
+      {
+        "array_name": "bindings",
+        "operation": "insert_back",
+        "value": [
+          {
+            "binding_type": "view",
+            "source_control_name": "entity_ui_hide_vanilla",
+            "source_property_name": "#entity_ui_vanilla_visible",
+            "target_property_name": "#visible",
+            "binding_condition": "always"
+          }
+        ]
+      }
+    ]
+  },
+  "pocket_panel": {
+    "modifications": [
+      {
+        "array_name": "controls",
+        "operation": "insert_back",
+        "value": [
+          {
+            "mp_demo_overlay@mp_demo.inv_overlay": {}
+          }
+        ]
+      }
+    ]
+  },
+  "pocket_panel/container_gamepad_helpers": {
+    "modifications": [
+      {
+        "array_name": "bindings",
+        "operation": "insert_back",
+        "value": [
+          {
+            "binding_type": "view",
+            "source_control_name": "entity_ui_hide_vanilla",
+            "source_property_name": "#entity_ui_vanilla_visible",
+            "target_property_name": "#visible",
+            "binding_condition": "always"
+          }
+        ]
+      }
+    ]
+  },
+  "pocket_panel/header": {
+    "modifications": [
+      {
+        "array_name": "bindings",
+        "operation": "insert_back",
+        "value": [
+          {
+            "binding_type": "view",
+            "source_control_name": "entity_ui_hide_vanilla",
+            "source_property_name": "#entity_ui_vanilla_visible",
+            "target_property_name": "#visible",
+            "binding_condition": "always"
+          }
+        ]
+      }
+    ]
+  },
+  "pocket_panel/bg": {
+    "modifications": [
+      {
+        "array_name": "bindings",
+        "operation": "insert_back",
+        "value": [
+          {
+            "binding_type": "view",
+            "source_control_name": "entity_ui_hide_vanilla",
+            "source_property_name": "#entity_ui_vanilla_visible",
+            "target_property_name": "#visible",
+            "binding_condition": "always"
+          }
+        ]
+      }
+    ]
+  },
+  "pocket_panel/inventory": {
+    "modifications": [
+      {
+        "array_name": "bindings",
+        "operation": "insert_back",
+        "value": [
+          {
+            "binding_type": "view",
+            "source_control_name": "entity_ui_hide_vanilla",
+            "source_property_name": "#entity_ui_vanilla_visible",
+            "target_property_name": "#visible",
+            "binding_condition": "always"
+          }
+        ]
+      }
+    ]
+  },
+  "pocket_panel/container": {
+    "modifications": [
+      {
+        "array_name": "bindings",
+        "operation": "insert_back",
+        "value": [
+          {
+            "binding_type": "view",
+            "source_control_name": "entity_ui_hide_vanilla",
+            "source_property_name": "#entity_ui_vanilla_visible",
+            "target_property_name": "#visible",
+            "binding_condition": "always"
+          }
+        ]
+      }
+    ]
+  }
+}

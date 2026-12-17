@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {
   BakedUiConfig,
+  CustomModelDefinition,
   HitboxTheme,
   HudChannel,
   MenuBackend,
@@ -60,6 +61,21 @@ export function resolveConfig(raw: BakedUiConfig = {}, rootDir = process.cwd()):
     throw new Error(`Invalid site.containerSize '${String(containerSize)}'. Expected 27 or 54.`);
   }
 
+  const modelPropertyId = s.modelPropertyId ?? `${namespace}:ui_model`;
+  if (!/^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*$/i.test(modelPropertyId)) {
+    throw new Error(`Invalid site.modelPropertyId '${modelPropertyId}'. Expected '<namespace>:<name>'.`);
+  }
+  const models: CustomModelDefinition[] = (s.models ?? []).map((m, idx) => {
+    if (!m || !m.id || !m.geometry || !m.texture) {
+      throw new Error(`Invalid site.models[${idx}]: 'id', 'geometry', and 'texture' are required.`);
+    }
+    return {
+      ...m,
+      geometryFile: m.geometryFile ? resolveRel(rootDir, m.geometryFile) : undefined,
+      textureFile: m.textureFile ? resolveRel(rootDir, m.textureFile) : undefined,
+    };
+  });
+
   const h = raw.hud ?? {};
   const channel: HudChannel = h.channel ?? 'subtitle';
   if (!VALID_CHANNELS.has(channel)) {
@@ -95,6 +111,8 @@ export function resolveConfig(raw: BakedUiConfig = {}, rootDir = process.cwd()):
       invTitleTag: s.invTitleTag ?? DEFAULT_INV_TITLE_TAG,
       textureSubdir: s.textureSubdir ?? 'baked_ui',
       manifestOut: resolveRel(rootDir, s.manifestOut ?? path.join(raw.bpDir ?? 'packs/bp', 'src/generated/baked_site.json')),
+      models,
+      modelPropertyId,
     },
     hud: {
       entry: resolveRel(rootDir, h.entry ?? 'ui-src/hud.html'),

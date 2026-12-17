@@ -1,0 +1,46 @@
+{
+  "namespace": "mp_demo",
+  "rpDir": "packs/rp",
+  "bpDir": "packs/bp",
+  "site": {
+    "entry": "ui-src/index.html",
+    "viewport": [1056, 594],
+    "sourceScale": 2,
+    "texScale": 2,
+    "maxStates": 6,
+    "maxSheetWidth": 2800,
+    "theme": "neon",
+    "backdropColor": [14, 18, 28],
+    "quantize": true,
+    "backend": "virtual-container",
+    "emitEntity": false,
+    "containerSize": 27,
+    "emitActionForm": true,
+    "textureSubdir": "mp_demo",
+    "manifestOut": "packs/bp/src/generated/baked_site.json",
+    "models": [
+      {
+        "id": "creeper",
+        "geometry": "geometry.creeper",
+        "texture": "textures/entity/creeper/creeper"
+      },
+      {
+        "id": "zombie",
+        "geometry": "geometry.zombie.v1.8",
+        "texture": "textures/entity/zombie/zombie"
+      },
+      {
+        "id": "iron_golem",
+        "geometry": "geometry.irongolem",
+        "texture": "textures/entity/iron_golem"
+      },
+      {
+        "id": "crystal_drone",
+        "geometry": "geometry.mp_demo_crystal_drone",
+        "geometryFile": "assets/crystal_drone.geo.json",
+        "texture": "textures/entity/mp_demo_crystal_drone",
+        "textureFile": "assets/crystal_drone.png"
+      }
+    ]
+  }
+}

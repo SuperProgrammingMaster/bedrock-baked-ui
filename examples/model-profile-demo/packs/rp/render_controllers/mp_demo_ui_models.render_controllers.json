@@ -1,0 +1,42 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.mp_demo_ui_models": {
+      "arrays": {
+        "geometries": {
+          "Array.bui_geos": [
+            "Geometry.bui_m0",
+            "Geometry.bui_m1",
+            "Geometry.bui_m2",
+            "Geometry.bui_m3"
+          ]
+        },
+        "textures": {
+          "Array.bui_skins": [
+            "Texture.bui_m0",
+            "Texture.bui_m1",
+            "Texture.bui_m2",
+            "Texture.bui_m3"
+          ]
+        },
+        "materials": {
+          "Array.bui_mats": [
+            "Material.bui_m0",
+            "Material.bui_m1",
+            "Material.bui_m2",
+            "Material.bui_m3"
+          ]
+        }
+      },
+      "geometry": "Array.bui_geos[math.clamp(query.property('mp_demo:ui_model') - 1, 0, 3)]",
+      "materials": [
+        {
+          "*": "Array.bui_mats[math.clamp(query.property('mp_demo:ui_model') - 1, 0, 3)]"
+        }
+      ],
+      "textures": [
+        "Array.bui_skins[math.clamp(query.property('mp_demo:ui_model') - 1, 0, 3)]"
+      ]
+    }
+  }
+}

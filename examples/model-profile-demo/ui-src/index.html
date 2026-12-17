@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<title>3D Model & Profile Image Demo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 1056px;
+    height: 594px;
+    overflow: hidden;
+    background: #0e121c;
+    font-family: "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+    color: #f1f5f9;
+  }
+  #app {
+    position: relative;
+    width: 1056px;
+    height: 594px;
+    overflow: hidden;
+    background: radial-gradient(circle at 72% 14%, #17253b 0%, #0e121c 68%);
+  }
+  .a { position: absolute; overflow: hidden; }
+  .panel {
+    background: #141b29;
+    border: 2px solid #283650;
+    border-radius: 12px;
+  }
+  .stage-box {
+    background: radial-gradient(circle at 50% 62%, #1e2d47 0%, #0f1624 72%);
+    border: 2px solid #334a6e;
+    border-radius: 12px;
+  }
+  .dyn-box {
+    background: #101724;
+    border: 2px solid #283650;
+    border-radius: 8px;
+  }
+  .dyn-val {
+    background: #101724;
+    color: #38bdf8;
+    font-size: 13px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+  .nav {
+    background: #182234;
+    border: 2px solid #2b3c58;
+    border-radius: 9px;
+    color: #94a3b8;
+    font-size: 14px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    cursor: pointer;
+  }
+  .nav:hover {
+    background: #22304a;
+    border-color: #38bdf8;
+    color: #f8fafc;
+  }
+  .nav.on {
+    background: #0284c7;
+    border-color: #7dd3fc;
+    color: #ffffff;
+  }
+  .btn {
+    background: #1a2538;
+    border: 2px solid #324666;
+    border-radius: 10px;
+    color: #f8fafc;
+    font-size: 14px;
+    font-weight: 800;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 0 14px;
+    cursor: pointer;
+  }
+  .btn:hover {
+    background: #253652;
+    border-color: #38bdf8;
+  }
+  .btn:active {
+    background: #0e7490;
+    border-color: #67e8f9;
+  }
+  .btn-sub {
+    font-size: 11px;
+    font-weight: 600;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+  .close-btn {
+    background: #991b1b;
+    border: 2px solid #ef4444;
+    border-radius: 9px;
+    color: #ffffff;
+    font-size: 17px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .close-btn:hover {
+    background: #dc2626;
+    border-color: #fca5a5;
+  }
+  .badge {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    background: #0c4a6e;
+    color: #7dd3fc;
+    border: 1px solid #0284c7;
+  }
+  .viewport-ph {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function () {
+  var state = { tab: 'player' };
+
+  function renderChrome() {
+    return (
+      // Top header bar
+      '<div class="a panel" style="left:16px;top:14px;width:1024px;height:58px;">' +
+        '<div class="a" style="left:18px;top:13px;width:440px;height:32px;font-size:20px;font-weight:900;color:#f8fafc;">3D 모델 &amp; 커스텀 Geo 테스트</div>' +
+        '<div class="a dyn-box" style="left:468px;top:11px;width:492px;height:36px;">' +
+          '<div class="a dyn-val" data-dyn="header_status" style="left:0;top:0;width:492px;height:36px;">상태 로딩 중...</div>' +
+        '</div>' +
+        '<div class="a close-btn" data-hit="close" data-label="닫기" data-close="1" data-hit-fx="1" style="left:970px;top:10px;width:40px;height:38px;">✕</div>' +
+      '</div>' +
+
+      // Left navigation sidebar
+      '<div class="a panel" style="left:16px;top:84px;width:212px;height:408px;">' +
+        '<div class="a" style="left:16px;top:16px;width:180px;height:22px;font-size:12px;font-weight:800;color:#64748b;">테스트 섹션</div>' +
+        '<div class="a nav ' + (state.tab === 'player' ? 'on' : '') + '" data-hit="nav_player" data-label="멀티 3D 플레이어" data-hit-fx="1" style="left:14px;top:46px;width:184px;height:46px;">1. 멀티 3D 플레이어</div>' +
+        '<div class="a nav ' + (state.tab === 'mobs' ? 'on' : '') + '" data-hit="nav_mobs" data-label="몹 / 커스텀 Geo" data-hit-fx="1" style="left:14px;top:102px;width:184px;height:46px;">2. 몹 / 커스텀 Geo</div>' +
+
+        '<div class="a" style="left:16px;top:172px;width:180px;height:210px;font-size:12px;line-height:1.65;color:#94a3b8;">' +
+          '<div style="font-weight:800;color:#cbd5e1;margin-bottom:6px;">테스트 팁</div>' +
+          '• 나침반 우클릭 또는 <span style="color:#fde047;">!demo</span><br/>' +
+          '• 몹 탭 바로가기: <span style="color:#38bdf8;">!mobs</span><br/>' +
+          '• 몹 탭에서 모델 전환 시<br/>페이퍼돌이 즉시 변경됨' +
+        '</div>' +
+      '</div>' +
+
+      // Bottom status dock
+      '<div class="a panel" style="left:16px;top:504px;width:1024px;height:76px;">' +
+        '<div class="a" style="left:18px;top:10px;width:140px;height:18px;font-size:11px;font-weight:800;color:#64748b;">LIVE LOG / OPTIONS</div>' +
+        '<div class="a dyn-box" style="left:16px;top:30px;width:992px;height:34px;">' +
+          '<div class="a dyn-val" data-dyn="footer_log" style="left:0;top:0;width:992px;height:34px;color:#e2e8f0;">버튼을 클릭해 3D 플레이어/몹/커스텀 Geo 모델을 테스트해 보세요.</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderBody() {
+    if (state.tab === 'mobs') {
+      return (
+        '<div class="a panel" style="left:240px;top:84px;width:800px;height:408px;">' +
+          '<div class="a" style="left:20px;top:16px;width:440px;height:28px;font-size:18px;font-weight:900;color:#f8fafc;">페이퍼돌 하이재킹 · 몹 &amp; 커스텀 Geo 전환</div>' +
+          '<div class="a dyn-box" style="left:470px;top:14px;width:310px;height:32px;">' +
+            '<div class="a dyn-val" data-dyn="active_model" style="left:0;top:0;width:310px;height:32px;color:#fde047;">현재 모델: 플레이어 기본</div>' +
+          '</div>' +
+
+          // Large 3D mob stage
+          '<div class="a stage-box" style="left:20px;top:58px;width:390px;height:330px;">' +
+            '<div class="a" style="left:14px;top:12px;width:240px;height:24px;"><span class="badge">live_player_renderer · auto</span></div>' +
+            '<div class="a viewport-ph" data-model="mob_stage" data-model-renderer="player" data-model-look="auto" data-model-scale="1.05" style="left:25px;top:40px;width:340px;height:276px;">3D MOB VIEWPORT</div>' +
+          '</div>' +
+
+          // Switcher buttons
+          '<div class="a btn" data-hit="model_player" data-label="플레이어 기본" data-hit-fx="1" data-sound="random.click" style="left:430px;top:58px;width:350px;height:56px;">' +
+            '<div>0. 플레이어 기본 (Player)</div>' +
+            '<div class="btn-sub">mp_demo:ui_model = 0 · 바닐라 스킨 복원</div>' +
+          '</div>' +
+          '<div class="a btn" data-hit="model_creeper" data-label="크리퍼" data-hit-fx="1" data-sound="random.orb" style="left:430px;top:124px;width:350px;height:56px;">' +
+            '<div>1. 크리퍼 (Creeper)</div>' +
+            '<div class="btn-sub">geometry.creeper · 바닐라 몹</div>' +
+          '</div>' +
+          '<div class="a btn" data-hit="model_zombie" data-label="좀비" data-hit-fx="1" data-sound="random.orb" style="left:430px;top:190px;width:350px;height:56px;">' +
+            '<div>2. 좀비 (Zombie)</div>' +
+            '<div class="btn-sub">geometry.zombie.v1.8 · 바닐라 몹</div>' +
+          '</div>' +
+          '<div class="a btn" data-hit="model_iron_golem" data-label="철 골렘" data-hit-fx="1" data-sound="random.orb" style="left:430px;top:256px;width:350px;height:56px;">' +
+            '<div>3. 철 골렘 (Iron Golem)</div>' +
+            '<div class="btn-sub">geometry.irongolem · 대형 몹</div>' +
+          '</div>' +
+          '<div class="a btn" data-hit="model_crystal_drone" data-label="크리스탈 드론" data-hit-fx="1" data-sound="random.levelup" style="left:430px;top:322px;width:350px;height:66px;border-color:#0284c7;">' +
+            '<div style="color:#7dd3fc;">4. 크리스탈 드론 (Custom Geo)</div>' +
+            '<div class="btn-sub">geometry.mp_demo_crystal_drone · 커스텀 .geo.json + .png</div>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+
+    // Default tab: 'player' (2 simultaneous 3D live_player_renderer viewports)
+    return (
+      '<div class="a panel" style="left:240px;top:84px;width:800px;height:408px;">' +
+        '<div class="a" style="left:20px;top:16px;width:760px;height:28px;font-size:18px;font-weight:900;color:#f8fafc;">멀티 3D 플레이어 뷰포트 (동시 2개 live_player_renderer)</div>' +
+
+        // Left viewport: cursor tracking
+        '<div class="a stage-box" style="left:20px;top:58px;width:370px;height:330px;">' +
+          '<div class="a" style="left:16px;top:14px;width:240px;height:24px;"><span class="badge">뷰포트 A · look_at_cursor</span></div>' +
+          '<div class="a viewport-ph" data-model="hero_cursor" data-model-renderer="player" data-model-look="cursor" data-model-scale="1.05" style="left:25px;top:44px;width:320px;height:248px;">PLAYER VIEWPORT A</div>' +
+          '<div class="a" style="left:16px;top:298px;width:338px;height:20px;font-size:12px;color:#94a3b8;text-align:center;">마우스 / 포인터를 따라 시선이 회전합니다</div>' +
+        '</div>' +
+
+        // Right viewport: auto spin
+        '<div class="a stage-box" style="left:410px;top:58px;width:370px;height:330px;">' +
+          '<div class="a" style="left:16px;top:14px;width:240px;height:24px;"><span class="badge">뷰포트 B · auto rotation</span></div>' +
+          '<div class="a viewport-ph" data-model="hero_spin" data-model-renderer="player" data-model-look="auto" data-model-scale="1.05" style="left:25px;top:44px;width:320px;height:248px;">PLAYER VIEWPORT B</div>' +
+          '<div class="a" style="left:16px;top:298px;width:338px;height:20px;font-size:12px;color:#94a3b8;text-align:center;">자동 360° 회전 쇼케이스 (동시 렌더링)</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function render() {
+    var app = document.getElementById('app');
+    app.innerHTML = renderChrome() + renderBody();
+    if (window.__BAKE_HEADLESS__) {
+      app.querySelectorAll('[data-dyn]').forEach(function (el) { el.style.color = 'transparent'; });
+    }
+  }
+
+  function onHit(id) {
+    if (id === 'nav_player') state.tab = 'player';
+    else if (id === 'nav_mobs') state.tab = 'mobs';
+    render();
+  }
+
+  document.getElementById('app').addEventListener('click', function (ev) {
+    var btn = ev.target.closest('[data-hit]');
+    if (btn) onHit(btn.getAttribute('data-hit'));
+  });
+
+  render();
+
+  window.__BAKE__ = {
+    getStateKey: function () { return state.tab; },
+    getMeta: function () { return { url: 'baked://' + state.tab, title: '3D Model Demo · ' + state.tab.toUpperCase() }; },
+    setStateKey: function (key) {
+      if (key === 'mobs' || key === 'player') state.tab = key;
+      else state.tab = 'player';
+      render();
+    },
+    clickHit: function (hitId) {
+      var el = document.querySelector('[data-hit="' + hitId + '"]');
+      if (el) el.click();
+      return state.tab;
+    }
+  };
+})();
+</script>
+</body>
+</html>

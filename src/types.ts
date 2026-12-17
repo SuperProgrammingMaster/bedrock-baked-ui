@@ -7,6 +7,55 @@ export type MenuBackend = 'virtual-container' | 'entity' | 'auto';
 export type MenuContainerSize = 27 | 54;
 export type CanvasPaletteId = 'doom' | 'doom64' | 'rgb332' | 'doom16' | 'rgb16' | 'doom32';
 export type CanvasPacking = '1x1' | '2x1' | '1x2';
+export type ModelRendererKind = 'player' | 'horse' | 'structure';
+export type ModelLookMode = 'cursor' | 'auto' | 'fixed' | 'gesture';
+
+export interface CustomModelDefinition {
+  /** Unique model key referenced by `menu.setModel(player, id)` or `data-model-geo="<id>"`. */
+  readonly id: string;
+  /** Bedrock geometry identifier (e.g., `'geometry.creeper'` or `'geometry.bui_crystal_golem'`). */
+  readonly geometry: string;
+  /** Bedrock texture path without `.png` (e.g., `'textures/entity/creeper/creeper'`). */
+  readonly texture: string;
+  /** Optional path to a `.geo.json` file (relative to config dir or absolute) to copy into `<rpDir>/models/entity/`. */
+  readonly geometryFile?: string;
+  /** Optional path to a `.png` file (relative to config dir or absolute) to copy into `<rpDir>/<texture>.png`. */
+  readonly textureFile?: string;
+  /** Render controller material key (default: `'entity_alphatest'`). */
+  readonly material?: string;
+  /** Optional model scale hint (default: 1.0). */
+  readonly scale?: number;
+}
+
+export interface BakedCustomModelEntry {
+  readonly id: string;
+  readonly index: number;
+  readonly geometry: string;
+  readonly texture: string;
+  readonly material: string;
+  readonly scale: number;
+}
+
+export interface BakedModelPlacement {
+  readonly modelId: string;
+  readonly renderer: ModelRendererKind;
+  readonly look: ModelLookMode;
+  readonly scale: number;
+  readonly offsetX: string;
+  readonly offsetY: string;
+  readonly rotY?: number;
+  readonly rotX?: number;
+  readonly skinIdx?: number;
+  readonly entityId?: string;
+  readonly defaultGeo?: string;
+  readonly layer: number;
+  readonly clip: boolean;
+  readonly xPct: string;
+  readonly yPct: string;
+  readonly wPct: string;
+  readonly hPct: string;
+  readonly states: readonly string[];
+}
 
 export interface BakedButton {
   readonly hitId: string;
@@ -140,6 +189,7 @@ export interface BakedState {
   readonly dynSlots?: readonly BakedDynSlot[];
   readonly barSlots?: readonly BakedBarSlot[];
   readonly canvasSlots?: readonly BakedCanvasSlot[];
+  readonly defaultModel?: string;
 }
 
 export interface BakedAnimationPlacement {
@@ -249,10 +299,14 @@ export interface BakedSiteManifest {
   readonly barCount?: number;
   readonly canvasCount?: number;
   readonly canvasSlotCount?: number;
+  readonly modelCount?: number;
+  readonly modelPropertyId?: string;
+  readonly customModels?: readonly BakedCustomModelEntry[];
   readonly animations: Record<string, BakedAnimationSpec>;
   readonly motions?: Record<string, BakedMotionSpec>;
   readonly bars?: Record<string, BakedBarSpec>;
   readonly canvases?: Record<string, BakedCanvasSpec>;
+  readonly models?: readonly BakedModelPlacement[];
   readonly states: Record<string, BakedState>;
 }
 
@@ -366,6 +420,10 @@ export interface SiteBakeConfig {
   textureSubdir?: string;
   /** Output path for generated JSON manifest (relative to config dir or absolute). */
   manifestOut?: string;
+  /** Custom 3D mob/entity geometries rendered by hijacking `live_player_renderer` (paperdoll-only). */
+  models?: CustomModelDefinition[];
+  /** Entity property ID on `minecraft:player` used to switch active paperdoll model (default: `<namespace>:ui_model`). */
+  modelPropertyId?: string;
 }
 
 export interface HudBakeConfig {
@@ -424,6 +482,8 @@ export interface ResolvedSiteBakeConfig {
   invTitleTag: string;
   textureSubdir: string;
   manifestOut: string;
+  models: CustomModelDefinition[];
+  modelPropertyId: string;
 }
 
 export interface ResolvedHudBakeConfig {
@@ -462,6 +522,7 @@ export interface SiteBakeResult {
   barCount: number;
   canvasCount: number;
   canvasSlotCount: number;
+  modelCount: number;
   totalBytes: number;
 }
 
@@ -491,6 +552,7 @@ export interface ValidationResult {
     barCount: number;
     canvasCount: number;
     canvasSlotCount: number;
+    modelCount: number;
     animCount: number;
     motionCount: number;
     maxButtonsPerState: number;

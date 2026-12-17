@@ -24,8 +24,9 @@ export function encodeTag(prefix: string, index: number): string {
  *  - `§9§0..§9§9`   (dynamic slot background mask variant tag)
  *  - `§b§00..§b§20` (progress bar tag)
  *  - `§c§00..§c§99` (canvas tile tag)
+ *  - `§p§00..§p§99` (dynamic profile image tag)
  */
 export function isBakedMarkerTag(nameTag: string | undefined): boolean {
   if (!nameTag) return false;
-  return /^§[sh9bc]§\d(§\d)?/.test(nameTag);
+  return /^§[sh9bcp]§\d(§\d)?/.test(nameTag);
 }

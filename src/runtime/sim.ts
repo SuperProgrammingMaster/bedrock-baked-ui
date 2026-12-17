@@ -31,10 +31,27 @@ export interface ActionFormSpec {
   buttons: Array<{ text: string; action: BakedButton }>;
 }
 
-/** Checks whether an item nameTag starts with a baked-UI hidden marker (`§s§00`, `§h§00`, `§9§0`, `§b§0`, `§c§00`). */
+/** Checks whether an item nameTag starts with a baked-UI hidden marker (`§s§00`, `§h§00`, `§9§0`, `§b§0`, `§c§00`, `§p§00`). */
 export function isBakedMarkerTag(nameTag: string | undefined): boolean {
   if (!nameTag) return false;
   return /^§[sh9bc]§\d(§\d)?/.test(nameTag);
+}
+
+/** Resolves a model ID or numeric index to the player entity property integer (`0` = vanilla player). */
+export function resolveCustomModelIndex(
+  manifest: BakedSiteManifest,
+  model: string | number | null | undefined,
+): number {
+  if (model === null || model === undefined || model === '' || model === 'player' || model === 'default' || model === 0) {
+    return 0;
+  }
+  const list = manifest.customModels ?? [];
+  if (typeof model === 'number') {
+    if (!Number.isFinite(model)) return 0;
+    return Math.max(0, Math.min(list.length, Math.round(model)));
+  }
+  const found = list.find((m) => m.id === model || m.geometry === model);
+  return found ? found.index : 0;
 }
 
 /** Resolves a route string (exact state key or substring/URL match) to a valid manifest state key. */

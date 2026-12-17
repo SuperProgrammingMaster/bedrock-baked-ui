@@ -9,7 +9,12 @@ import {
   system,
   world,
 } from '@minecraft/server';
-import type { BakedButton, BakedCanvasTilePayload, BakedSiteManifest, MenuBackend } from '../types.js';
+import type {
+  BakedButton,
+  BakedCanvasTilePayload,
+  BakedSiteManifest,
+  MenuBackend,
+} from '../types.js';
 import {
   applyBakedButton,
   buildActionFormSpec,
@@ -18,6 +23,7 @@ import {
   getBakedState,
   isBakedMarkerTag,
   MENU_MARKER_ITEM,
+  resolveCustomModelIndex,
   resolveRouteKey,
   spotInFront,
   type BakedMenuState,
@@ -63,6 +69,10 @@ export interface BakedMenuOptions {
   resolveBarValues?: (player: Player, state: BakedMenuState) => Record<string, number>;
   /** Resolves synchronous `[data-canvas="id"]` tile payloads on container sync (optional; use `syncCanvasTiles` for async streaming). */
   resolveCanvasFrames?: (player: Player, state: BakedMenuState) => Record<string, readonly BakedCanvasTilePayload[]>;
+  /** Resolves live 3D custom model ID/index (`0`/`'player'` = vanilla) for `live_player_renderer` paperdoll hijacking. */
+  resolveModel?: (player: Player, state: BakedMenuState) => string | number | null | undefined;
+  /** Automatically reset the player's hijacked 3D model property back to `0` when the menu closes (default: `true`). */
+  resetModelOnClose?: boolean;
   /** Called whenever a player clicks a baked button (after `state.bakedKey` advances to `button.nextState`). */
   onButtonClick?: (player: Player, button: BakedButton, state: BakedMenuState) => void;
   /** Called when a `data-special="close"` button is clicked or the menu is closed. */
@@ -522,8 +532,46 @@ export class BakedMenuManager {
     this.refresh(player);
   }
 
+  /**
+   * Switches the active 3D model rendered by `live_player_renderer` (paperdoll-only)
+   * using the manifest's configured `modelPropertyId` (`0` / `'player'` / `null` restores vanilla player skin).
+   */
+  setModel(player: Player, model: string | number | null | undefined): boolean {
+    const propId = this.manifest.modelPropertyId;
+    if (!propId) return false;
+    const idx = resolveCustomModelIndex(this.manifest, model);
+    try {
+      const setter = (player as unknown as { setProperty?: (id: string, val: number) => void }).setProperty;
+      if (typeof setter !== 'function') return false;
+      setter.call(player, propId, idx);
+      return true;
+    } catch (err) {
+      this.logErr(`setModel(${player.name}, ${String(model)})`, err);
+      return false;
+    }
+  }
+
+  private syncPlayerModel(player: Player, state: BakedMenuState): void {
+    if (!this.manifest.modelPropertyId) return;
+    if (this.opts.resolveModel) {
+      this.setModel(player, this.opts.resolveModel(player, state));
+      return;
+    }
+    const cur = getBakedState(this.manifest, state);
+    if (cur.defaultModel !== undefined) {
+      this.setModel(player, cur.defaultModel);
+    }
+  }
+
+  private resetPlayerModel(player: Player): void {
+    if (this.opts.resetModelOnClose === false) return;
+    if (!this.manifest.modelPropertyId) return;
+    this.setModel(player, 0);
+  }
+
   /** Closes the menu container for `player`. */
   close(player: Player): void {
+    this.resetPlayerModel(player);
     if (this.resolvedBackend === 'virtual-container') {
       this.closeVirtual(player);
       return;
@@ -1022,6 +1070,7 @@ export class BakedMenuManager {
       if (!session.closeNotified) {
         session.closeNotified = true;
         if (playerValid) {
+          this.resetPlayerModel(ev.player);
           const st = this.playerStates.get(session.playerName);
           if (st) {
             try {
@@ -1098,6 +1147,7 @@ export class BakedMenuManager {
   }
 
   private syncContainer(c: InvContainer, state: BakedMenuState, player: Player): void {
+    this.syncPlayerModel(player, state);
     const dynValues = this.opts.resolveDynamicValues ? this.opts.resolveDynamicValues(player, state) : {};
     const barValues = this.opts.resolveBarValues ? this.opts.resolveBarValues(player, state) : {};
     const canvasFrames = this.opts.resolveCanvasFrames ? this.opts.resolveCanvasFrames(player, state) : {};

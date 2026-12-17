@@ -11,6 +11,12 @@ export { scaffoldProject, type InitOptions, type InitResult } from './init.js';
 export { findBrowser } from './core/browser.js';
 export { encodeTag, isBakedMarkerTag } from './core/tags.js';
 export {
+  buildModelControl,
+  resolveModelLookMode,
+  resolveModelRendererKind,
+  writePlayerModelHijackFiles,
+} from './core/models.js';
+export {
   buildCanvasSlotControls,
   buildCanvasSubframeTemplates,
   compileCanvasSubframeAnimations,
